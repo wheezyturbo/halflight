@@ -18,42 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, app and test app
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: app/build/outputs/apk/release/*.apk
-
       - name: Let the virtual phone use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Film on a virtual phone
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          cores: 4
-          ram-size: 4096M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back virtualscene -camera-front emulated
-          script: bash tools/on-emulator.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results
-          path: |
-            app/build/outputs/connected_android_test_additional_output/
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
-            phone-log.txt
-            release-*.png
+        run: bash tools/virtual-phone.sh
 
       # Keeps the newest APK and test pictures on a branch of their own, replaced each time.
       - name: Save the results to the build-output branch
@@ -64,7 +40,7 @@ jobs:
           cp -r app/build/outputs/connected_android_test_additional_output "$out/pictures" || true
           mkdir -p "$out/reports"
           find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} "$out/reports/" \; || true
-          cp phone-log.txt release-*.png "$out/reports/" || true
+          cp *-log.txt release-*.png "$out/reports/" || true
           cd "$out"
           git init -q -b build-output
           git add -A
