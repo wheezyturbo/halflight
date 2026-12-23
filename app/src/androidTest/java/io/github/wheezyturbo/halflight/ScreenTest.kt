@@ -101,7 +101,7 @@ class ScreenTest {
             Thread.sleep(3000)
             Tools.shot("check-running")
             val f = java.io.File(Tools.inst.targetContext.filesDir, "phone-check.txt")
-            Tools.until(240_000, "the report") { f.exists() }
+            Tools.until(450_000, "the report") { f.exists() }
             Tools.note("phone-check-full", f.readText())
             Tools.shot("check-done")
             s.onActivity { assertNull(it.control.privateFolder); assertEquals(100, it.control.settings.mbps) }

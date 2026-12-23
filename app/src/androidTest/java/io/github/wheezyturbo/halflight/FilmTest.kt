@@ -62,9 +62,11 @@ class FilmTest {
         Tools.until(12_000, "the camera, $said") { c.streaming }
         Tools.until(12_000, "light readings, $said") { meter != null }
         // The virtual phone's camera ignores the log curve. The app notices and starts it again.
-        Thread.sleep(3000)
-        Tools.until(12_000, "the camera to settle, $said") { c.streaming }
-        Thread.sleep(500)
+        var since = System.currentTimeMillis()
+        Tools.until(40_000, "the camera to settle, $said") {
+            if (!c.streaming || c.openFor < 3000) since = System.currentTimeMillis()
+            System.currentTimeMillis() - since > 2500
+        }
     }
 
     private fun film(ms: Long): File {
@@ -215,7 +217,7 @@ class FilmTest {
         if (meter == null) android.util.Log.w("HalflightTest", "raw after 15 s, drawing at ${c.renderer.where()}")
         Tools.until(60_000, "light readings, $said, live ${c.measuredFps}, drawing at ${c.renderer.where()}") { meter != null }
         val m = meter!!
-        Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps}")
+        Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps} gains ${c.lastInfo?.gains?.toList()} matrix ${c.lastInfo?.matrix?.toList()}")
         assertEquals("said $said", Source.RAW, c.source)
         assertTrue("light ${m.light}", m.light > 0.001)
         val f = film(6000)

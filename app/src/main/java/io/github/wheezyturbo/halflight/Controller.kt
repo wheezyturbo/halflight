@@ -224,7 +224,10 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     }
 
     /** Cameras that list a tone curve but were caught not using it. */
-    private val curveIgnored = mutableSetOf<String>()
+    // Remembered until the phone's software changes, so the camera only has to be caught once.
+    private val curveNotes = context.getSharedPreferences("cameras", Context.MODE_PRIVATE)
+    private val curveKey = "curve ignored " + android.os.Build.FINGERPRINT
+    private val curveIgnored: MutableSet<String> = curveNotes.getStringSet(curveKey, null).orEmpty().toMutableSet()
     private var curveMisses = 0
 
     fun sourcesFor(l: Lens, r: Res = settings.res): List<Source> = buildList {
@@ -584,6 +587,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     private fun ignoresCurve() {
         if (source != Source.LOG) return
         lens?.let { curveIgnored += it.key }
+        curveNotes.edit().clear().putStringSet(curveKey, curveIgnored.toSet()).apply()
         Log.w(TAG, "the log curve isn't in the picture")
         say("This lens ignores the log curve, so Halflight makes the log picture itself.")
         if (!recording) open()
