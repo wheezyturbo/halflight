@@ -6,7 +6,6 @@ import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.*
@@ -18,6 +17,42 @@ import org.junit.runner.RunWith
 /** Opens the app like a person would, presses things, and keeps pictures of every screen. */
 @RunWith(AndroidJUnit4::class)
 class ScreenTest {
+    /**
+     * Opens the app and works it on its own thread. The usual test helper waits for the screen to
+     * go quiet first, and a live camera picture on a slow machine never does.
+     */
+    private class Screen : AutoCloseable {
+        private val app = Tools.inst.targetContext.applicationContext as android.app.Application
+        @Volatile private var shown: MainActivity? = null
+        private val watch = object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
+            override fun onActivityStarted(a: android.app.Activity) = Unit
+            override fun onActivityResumed(a: android.app.Activity) { if (a is MainActivity) shown = a }
+            override fun onActivityPaused(a: android.app.Activity) = Unit
+            override fun onActivityStopped(a: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: android.app.Activity) { if (a === shown) shown = null }
+        }
+
+        init {
+            app.registerActivityLifecycleCallbacks(watch)
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Tools.until(30_000, "the app to open") { shown != null }
+        }
+
+        fun onActivity(f: (MainActivity) -> Unit) {
+            var r: Result<Unit>? = null
+            Tools.inst.runOnMainSync { r = runCatching { f(shown ?: throw AssertionError("the app closed")) } }
+            r!!.getOrThrow()
+        }
+
+        override fun close() {
+            Tools.inst.runOnMainSync { shown?.finish() }
+            Tools.until(30_000, "the app to close") { shown == null }
+            app.unregisterActivityLifecycleCallbacks(watch)
+        }
+    }
+
     @get:Rule val allow: GrantPermissionRule = GrantPermissionRule.grant(*Permissions.all)
 
     @Before fun fresh() { Controller.pictureWait = 80_000; Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().putString("res", "HD").commit() }
@@ -35,7 +70,7 @@ class ScreenTest {
         v!!.performClick()
     }
 
-    private fun walk(s: ActivityScenario<MainActivity>, way: String) {
+    private fun walk(s: Screen, way: String) {
         fun act(f: (MainActivity) -> Unit) = s.onActivity(f)
         fun ready() = Tools.until(15_000, "the camera on screen") { var ok = false; act { ok = it.control.streaming && it.control.liveIso > 0 }; ok }
         ready()
@@ -66,8 +101,8 @@ class ScreenTest {
         Tools.shot("$way-9-after")
     }
 
-    private fun open(then: (ActivityScenario<MainActivity>) -> Unit) {
-        ActivityScenario.launch<MainActivity>(Intent(Tools.inst.targetContext, MainActivity::class.java)).use { s ->
+    private fun open(then: (Screen) -> Unit) {
+        Screen().use { s ->
             Thread.sleep(1500)
             Tools.shot("intro")
             s.onActivity { it.tap("Ready to post") }
@@ -82,7 +117,7 @@ class ScreenTest {
 
     @Test fun otherSide() = open { quick(it, "other-side") }
 
-    private fun quick(s: ActivityScenario<MainActivity>, way: String) {
+    private fun quick(s: Screen, way: String) {
         Tools.until(20_000, "the camera on screen") { var ok = false; s.onActivity { ok = it.control.streaming && it.control.liveIso > 0 }; ok }
         Thread.sleep(2500)
         Tools.shot("$way-1-main")
@@ -95,7 +130,7 @@ class ScreenTest {
 
     @Test fun phoneCheckRunsToTheEnd() {
         Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("introDone", true).putString("res", "HD").commit()
-        ActivityScenario.launch(MainActivity::class.java).use { s ->
+        Screen().use { s ->
             Tools.until(15_000, "the camera") { var ok = false; s.onActivity { ok = it.control.streaming }; ok }
             s.onActivity { it.tap("Settings"); it.tap("Check this phone"); it.tap("Start") }
             Thread.sleep(3000)
