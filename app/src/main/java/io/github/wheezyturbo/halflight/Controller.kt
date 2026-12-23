@@ -150,7 +150,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         streaming = false
         engine.stop()
         sound.stop()
-        renderer.closeInput()
+        runCatching { renderer.closeInput() }.onFailure { Log.w(TAG, "closing the picture", it) }
         ui?.onStatus()
     }
 

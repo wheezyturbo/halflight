@@ -43,7 +43,11 @@ class Chip(context: Context, private val name: String) : View(context) {
             c.drawRoundRect(dp(2f), dp(3f), width - dp(2f), height - dp(3f), dp(9f), dp(9f), mark)
         }
         top.color = if (isSelected) Ink.EMBER else Ink.QUIET
-        c.drawText(if (auto) "$name · A" else name, x, y - dp(6f), top)
+        val head = if (auto) "$name · A" else name
+        top.textSize = context.sp(10f)
+        val tw = top.measureText(head)
+        if (tw > width - dp(5f)) top.textSize *= (width - dp(5f)) / tw
+        c.drawText(head, x, y - dp(6f), top)
         main.color = if (alert) Ink.EMBER else Ink.TEXT
         main.textSize = context.sp(15f)
         val room = width - dp(6f)

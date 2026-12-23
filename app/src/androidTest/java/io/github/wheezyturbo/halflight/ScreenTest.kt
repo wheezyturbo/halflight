@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 class ScreenTest {
     @get:Rule val allow: GrantPermissionRule = GrantPermissionRule.grant(*Permissions.all)
 
-    @Before fun fresh() { Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit() }
+    @Before fun fresh() { Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().putString("res", "HD").commit() }
 
     private fun all(v: View): Sequence<View> = sequence { yield(v); if (v is ViewGroup) for (i in 0 until v.childCount) yieldAll(all(v.getChildAt(i))) }
 
@@ -66,26 +66,36 @@ class ScreenTest {
         Tools.shot("$way-9-after")
     }
 
-    @Test fun uprightAndSideways() {
-        val start = Intent(Tools.inst.targetContext, MainActivity::class.java)
-        ActivityScenario.launch<MainActivity>(start).use { s ->
-            Tools.shot("0-intro")
-            s.onActivity { it.tap("Ready to post") }
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
+    private fun open(turn: Int, then: (ActivityScenario<MainActivity>) -> Unit) {
+        ActivityScenario.launch<MainActivity>(Intent(Tools.inst.targetContext, MainActivity::class.java)).use { s ->
+            Tools.inst.uiAutomation.setRotation(turn)
             Thread.sleep(1500)
-            walk(s, "upright")
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
-            Thread.sleep(2500)
-            walk(s, "sideways")
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_270)
-            Thread.sleep(2000)
-            Tools.shot("other-side")
+            Tools.shot("intro-$turn")
+            s.onActivity { it.tap("Ready to post") }
+            then(s)
             Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
         }
     }
 
+    @Test fun upright() = open(android.app.UiAutomation.ROTATION_FREEZE_0) { walk(it, "upright") }
+
+    @Test fun sideways() = open(android.app.UiAutomation.ROTATION_FREEZE_90) { walk(it, "sideways") }
+
+    @Test fun turning() {
+        open(android.app.UiAutomation.ROTATION_FREEZE_0) { s ->
+            Thread.sleep(3000)
+            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+            Thread.sleep(2500)
+            Tools.shot("turned-90")
+            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_270)
+            Thread.sleep(2000)
+            Tools.shot("turned-270")
+            s.onActivity { assertTrue(it.control.streaming) }
+        }
+    }
+
     @Test fun phoneCheckRunsToTheEnd() {
-        Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("introDone", true).commit()
+        Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("introDone", true).putString("res", "HD").commit()
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             Tools.until(15_000, "the camera") { var ok = false; s.onActivity { ok = it.control.streaming }; ok }
             s.onActivity { it.tap("Settings"); it.tap("Check this phone"); it.tap("Start") }

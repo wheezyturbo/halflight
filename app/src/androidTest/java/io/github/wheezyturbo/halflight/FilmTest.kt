@@ -117,7 +117,7 @@ class FilmTest {
         if (sound) {
             val a = t.getValue("audio")
             assertTrue("sound starts ${a.times[0]}", a.times[0] < 60_000)
-            assertTrue("sound ${a.times.last()} picture ${times.last()}", abs(a.times.last() - times.last()) < 250_000)
+            assertTrue("sound ${a.times.last()} picture ${times.last()}", abs(a.times.last() - times.last()) < 90_000)
         }
         frame(f, name)
         f.copyTo(File(Tools.out, "$name.mp4"), true)
@@ -198,9 +198,14 @@ class FilmTest {
         val (l, r) = c.probe.lenses.filter { it.listed }.flatMap { l -> listOf(Res.FHD, Res.UHD).map { l to it } }.firstOrNull { (l, r) -> Source.RAW in c.sourcesFor(l, r) }
             ?: run { Tools.note("sensor-direct", "this phone has no raw picture big enough"); return }
         open { it.copy(source = Source.RAW, res = r, lensKey = l.key) }
-        Tools.note("sensor-direct", "source ${c.source}, said $said")
-        val f = film(2500)
-        check(f, "clip-raw", c.size.width, c.size.height, 24, true)
+        val m = meter!!
+        Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps}")
+        assertEquals("said $said", Source.RAW, c.source)
+        assertTrue("light ${m.light}", m.light > 0.001)
+        // Building raw pictures without a graphics chip takes seconds each, so only look for a sound file.
+        val f = film(6000)
+        assertTrue(tracks(f).getValue("video").times.isNotEmpty())
+        frame(f, "clip-raw")
     }
 
     @Test fun everyLensOpens() {

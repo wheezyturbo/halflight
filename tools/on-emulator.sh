@@ -14,11 +14,12 @@ adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT
 result=0
-for t in PictureTest FilmTest ScreenTest; do
+for t in PictureTest FilmTest "ScreenTest#sideways" "ScreenTest#upright" "ScreenTest#turning" "ScreenTest#phoneCheckRunsToTheEnd"; do
+  log="test-${t/\#/-}-log.txt"
   echo "== $t"
-  timeout 840 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "test-$t-log.txt" |
+  timeout 600 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
-  grep -q "^OK (" "test-$t-log.txt" || result=1
+  grep -q "^OK (" "$log" || result=1
 done
 adb logcat -d > phone-log.txt
 mkdir -p pictures; adb pull $OUT/. pictures/ | tail -1
@@ -31,6 +32,14 @@ adb shell pm grant $P android.permission.RECORD_AUDIO
 adb shell am start -W -n $P/.MainActivity
 sleep 6
 adb exec-out screencap -p > release-1.png
+# Press "Ready to post", then record and stop, the way a person would.
+adb shell input tap 305 669; sleep 10
+adb exec-out screencap -p > release-2.png
+adb shell input tap 305 1127; sleep 5
+adb exec-out screencap -p > release-3.png
+adb shell input tap 305 1127; sleep 10
+adb exec-out screencap -p > release-4.png
+adb shell ls -l /sdcard/DCIM/Halflight | tee release-clips-log.txt
 adb shell pidof $P > /dev/null || { echo "The release app closed itself"; result=1; }
 adb logcat -d > release-log.txt
 grep -hE "FATAL EXCEPTION|ANR in $P" phone-log.txt release-log.txt && result=1

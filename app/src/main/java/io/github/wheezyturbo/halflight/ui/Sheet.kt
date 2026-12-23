@@ -101,7 +101,6 @@ fun LinearLayout.choices(name: String, help: String?, options: List<Choice>) {
     if (help != null) note(help)
     addView(
         Flow(context, dp(8)).apply {
-            setPadding(0, dp(4), 0, dp(4))
             for (o in options) addView(pill(o.label, o.selected, o.enabled, o.pick))
         },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },

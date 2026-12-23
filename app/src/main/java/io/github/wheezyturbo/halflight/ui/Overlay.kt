@@ -153,10 +153,10 @@ class Overlay(context: Context) : View(context) {
         c.drawText(format, leftPad + dp(12f), line2, small)
         small.textAlign = Paint.Align.RIGHT
         c.drawText(status, w - dp(12f), line2, small)
-        if (warning.isNotEmpty()) {
+        if (warning.isNotEmpty() && !loupe) {
             small.textAlign = Paint.Align.CENTER
             small.color = Ink.EMBER
-            c.drawText(warning, w / 2, if (narrow && scope != Scope.OFF) scopeBox(w).bottom + dp(20f) else y + dp(if (narrow) 42f else 20f), small)
+            c.drawText(warning, w / 2, if (narrow && (scope != Scope.OFF || falseColor)) topPad + dp(if (falseColor) 200f else 152f) else y + dp(if (narrow) 42f else 20f), small)
             small.color = Ink.TEXT
         }
     }

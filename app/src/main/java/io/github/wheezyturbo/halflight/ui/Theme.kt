@@ -13,7 +13,7 @@ import android.widget.TextView
 /** Halflight's colours: the warm and the blue side of the sky just after sunset. */
 object Ink {
     const val NIGHT = 0xFF0C0D12.toInt()
-    const val PANEL = 0xF214161D.toInt()
+    const val PANEL = 0xFD14161D.toInt()
     const val RAISED = 0xFF20232D.toInt()
     const val LINE = 0xFF343846.toInt()
     const val TEXT = 0xFFF4EFE6.toInt()

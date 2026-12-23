@@ -88,13 +88,40 @@ class ClipWriter(
         put(data, info, video)
     }
 
+    // Sound is held until the picture has reached the same moment, so both end together and a split
+    // between parts falls at the same place in each.
+    private val heldSound = ArrayDeque<Held>()
+    private var pictureUs = 0L
+
+    private fun letSoundThrough(untilUs: Long) {
+        while (heldSound.isNotEmpty() && heldSound.first().info.presentationTimeUs <= untilUs) heldSound.removeFirst().let { store(it.data, it.info, false) }
+    }
+
     private fun put(data: ByteBuffer, info: MediaCodec.BufferInfo, video: Boolean) {
-        var p = part ?: return
-        if (video && p.bytes > SPLIT_BYTES && info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0) {
-            closePart(p)
-            p = openPart(info.presentationTimeUs)
-            part = p
+        val now = info.presentationTimeUs
+        if (!video) {
+            if (now <= pictureUs) { store(data, info, false); return }
+            val copy = ByteBuffer.allocate(info.size)
+            data.position(info.offset)
+            data.limit(info.offset + info.size)
+            copy.put(data)
+            copy.flip()
+            heldSound.addLast(Held(copy, MediaCodec.BufferInfo().apply { set(0, info.size, now, info.flags) }, false))
+            return
         }
+        val p = part ?: return
+        if (p.bytes > SPLIT_BYTES && info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0) {
+            letSoundThrough(now - 1)
+            closePart(p)
+            part = openPart(now)
+        }
+        store(data, info, true)
+        pictureUs = maxOf(pictureUs, now)
+        letSoundThrough(pictureUs)
+    }
+
+    private fun store(data: ByteBuffer, info: MediaCodec.BufferInfo, video: Boolean) {
+        val p = part ?: return
         val track = if (video) p.video else p.audio
         if (track < 0) return
         val t = info.presentationTimeUs - p.startUs
@@ -160,6 +187,8 @@ class ClipWriter(
         if (closed) return clips
         closed = true
         waiting.clear()
+        letSoundThrough(pictureUs + 40_000)
+        heldSound.clear()
         part?.let { closePart(it) }
         part = null
         return clips

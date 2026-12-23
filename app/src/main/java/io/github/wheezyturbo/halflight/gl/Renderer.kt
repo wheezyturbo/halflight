@@ -137,7 +137,7 @@ class Renderer(private val listener: Listener) {
         var out: Result<T>? = null
         val done = CountDownLatch(1)
         handler.post { out = runCatching(block); done.countDown() }
-        check(done.await(5, TimeUnit.SECONDS)) { "Drawing is stuck" }
+        check(done.await(8, TimeUnit.SECONDS)) { "Drawing is stuck" }
         return out!!.getOrThrow()
     }
 
@@ -266,7 +266,10 @@ class Renderer(private val listener: Listener) {
     }
 
     private fun rawFrame(r: ImageReader) {
-        val image = try { r.acquireNextImage() } catch (e: Exception) { null } ?: return
+        var image = try { r.acquireNextImage() } catch (e: Exception) { null } ?: return
+        // If drawing has fallen behind, go straight to the newest picture. The recorder counts the gap.
+        val clock = if (lens?.realtimeClock == true) android.os.SystemClock.elapsedRealtimeNanos() else System.nanoTime()
+        if (clock - image.timestamp > 250_000_000L) runCatching { r.acquireLatestImage() }.getOrNull()?.let { image.close(); image = it }
         try {
             egl.rest()
             val dev = raw ?: return
