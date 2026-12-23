@@ -19,7 +19,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|fontWeightAdjustment|mcc|mnc|locale|layoutDirection|touchscreen|colorMode|assetsPaths"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="fullSensor"
