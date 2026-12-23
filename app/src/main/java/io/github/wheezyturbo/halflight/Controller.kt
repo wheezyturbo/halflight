@@ -177,9 +177,30 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
 
     // Choosing what to run
 
-    fun lenses(): List<Lens> = probe.lenses
+    /** Ways into a lens that the phone describes but won't open. */
+    private val dead = mutableSetOf<String>()
+    private var worked = mutableSetOf<String>()
+    private var lensList = probe.lenses
 
-    private fun pickLens(): Lens? = probe.lenses.firstOrNull { it.key == settings.lensKey } ?: probe.main ?: probe.lenses.firstOrNull()
+    fun lenses(): List<Lens> = lensList
+
+    private fun pickLens(): Lens? = lensList.firstOrNull { it.key == settings.lensKey } ?: probe.main ?: lensList.firstOrNull()
+
+    /**
+     * Some phones describe a lens that apps can't open. If this one never worked, tries another way
+     * into it, and otherwise takes it off the list. Returns false for the ordinary cameras.
+     */
+    private fun dropLens(l: Lens): Boolean {
+        if (l.key in worked || l.key == probe.main?.key || (l.listed && l.physicalId == null)) return false
+        dead += l.key
+        lensList = probe.without(dead)
+        val other = lensList.firstOrNull { it.front == l.front && kotlin.math.abs(it.focalMm - l.focalMm) < 0.05f && kotlin.math.abs(it.eqFocalMm - l.eqFocalMm) < 1.5f }
+        if (other == null) say("This phone doesn't let apps use that lens.")
+        settings = settings.copy(lensKey = other?.key ?: probe.main?.key ?: "")
+        triedSources.clear()
+        open()
+        return true
+    }
 
     /** Sizes this lens can fill, biggest first. */
     fun sizesFor(l: Lens): List<Res> = Res.entries.filter { outSize(l, it) != null }
@@ -217,7 +238,9 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         return ((e?.maxBitrate ?: 100_000_000) / 1_000_000).coerceIn(10, 400)
     }
 
-    fun codecs(): List<Codec> = Codec.entries.filter { c -> probe.encoder(c.mime, c.tenBit) != null && (!c.tenBit || renderer.canRecord10) }
+    private val badCodecs = mutableSetOf<Codec>()
+
+    fun codecs(): List<Codec> = Codec.entries.filter { c -> c !in badCodecs && probe.encoder(c.mime, c.tenBit) != null && (!c.tenBit || renderer.canRecord10) }
 
     fun isoRange(): IntRange {
         val l = lens ?: return 100..3200
@@ -282,7 +305,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
                 say("${settings.res.label} didn't start here, so Halflight went to 1080p.")
                 settings = settings.copy(res = Res.FHD); open()
             }
-            else -> say(why)
+            !dropLens(l) -> say(why)
         }
     }
 
@@ -440,13 +463,13 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         var problem = "The encoder didn't start."
         // From the best choice down to one every phone can do.
         for (codec in listOf(s.codec, Codec.HEVC, Codec.AVC).distinct()) {
-            if (codec !in codecs()) continue
+            if (codec !in codecs() && codec != Codec.AVC) continue
             val enc = probe.encoder(codec.mime, codec.tenBit, size)
             val spec = VideoSpec(codec.mime, enc?.name, size, s.fps, playback, minOf(s.mbps * 1_000_000, enc?.maxBitrate ?: Int.MAX_VALUE), codec.tenBit, s.allIntra)
             val writer = ClipWriter(context, name, turn, withSound, privateFolder)
             try {
                 recorder = Recorder(renderer, if (withSound) sound else null, writer, spec, if (s.bake) lookLut() else null, l.realtimeClock) { m ->
-                    main.post { if (recording) { say(m); stopRecording() } }
+                    main.post { broke(codec, m) }
                 }
                 if (codec != s.codec) say("${s.codec.label} didn't start, so this clip is ${codec.label}.")
                 push()
@@ -463,6 +486,14 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         return false
     }
 
+    /** An encoder stopped by itself. If it never wrote anything, the take starts over with the next one. */
+    private fun broke(codec: Codec, why: String) {
+        val r = recorder ?: return
+        val early = r.bytes == 0L && codec != Codec.AVC
+        if (early) badCodecs += codec else say(why)
+        stopRecording(startAgain = early)
+    }
+
     private fun watch() {
         main.postDelayed({
             if (recording) {
@@ -471,7 +502,9 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         }, 2000)
     }
 
-    fun stopRecording() {
+    fun stopRecording() = stopRecording(startAgain = false)
+
+    private fun stopRecording(startAgain: Boolean) {
         val r = recorder ?: return
         recorder = null
         busy = true
@@ -483,6 +516,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             val clips = runCatching { r.stop() }.onFailure { Log.e(TAG, "stop", it) }.getOrDefault(emptyList())
             main.post {
                 busy = false
+                if (startAgain && active) { startRecording(); return@post }
                 if (clips.isEmpty()) say("That clip came out empty, so nothing was saved.")
                 else if (dropped > 0 && dropped * 200 > frames) say("$dropped of $frames frames were late. Try a lower size or frame rate.")
                 ui?.onClips(clips)
@@ -495,7 +529,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
 
     // Reports from the camera and the renderer, on their own threads
 
-    override fun onStreaming() { main.post { streaming = true; push(); ui?.onStatus() } }
+    override fun onStreaming() { main.post { streaming = true; lens?.let { worked += it.key }; push(); ui?.onStatus() } }
 
     override fun onFrameInfo(info: FrameInfo) {
         renderer.onFrameInfo(info)
@@ -532,7 +566,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             if (!active) return@post
             if (fatal) {
                 if (recording) stopRecording()
-                say(message)
+                if (lens?.let { dropLens(it) } != true) say(message)
             } else fallBack(message)
             ui?.onStatus()
         }

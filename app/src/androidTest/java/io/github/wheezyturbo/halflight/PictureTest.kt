@@ -179,7 +179,7 @@ class PictureTest {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fb[0])
             GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex, 0)
             val b = ByteBuffer.allocateDirect(out.width * out.height * 4).order(ByteOrder.nativeOrder())
-            GLES30.glReadPixels(0, 0, out.width, out.height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_INT_2_10_10_10_REV, b)
+            GLES30.glReadPixels(0, 0, out.width, out.height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
             assertEquals(0, GLES30.glGetError())
             val step = if (half) 2 else 1
             val ox = (rawW - out.width * step) / 2 and 1.inv()
@@ -191,7 +191,7 @@ class PictureTest {
                 val px = b.getInt((y * out.width + x) * 4)
                 for (k in 0..2) {
                     val v = HalfLog.encode((matrix[k * 3] * lin[0] + matrix[k * 3 + 1] * lin[1] + matrix[k * 3 + 2] * lin[2]) * HalfLog.CLIP)
-                    worst = maxOf(worst, kotlin.math.abs(v - (px shr (10 * k) and 1023) / 1023.0))
+                    worst = maxOf(worst, kotlin.math.abs(v - (px shr (8 * k) and 255) / 255.0))
                 }
             }
             report.append("packed $packed half $half pattern $cfa: worst $worst\n")
@@ -209,8 +209,8 @@ class PictureTest {
         target(192, 108)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex, 0)
         val b = ByteBuffer.allocateDirect(192 * 108 * 4).order(ByteOrder.nativeOrder())
-        GLES30.glReadPixels(0, 0, 192, 108, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_INT_2_10_10_10_REV, b)
+        GLES30.glReadPixels(0, 0, 192, 108, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
         val px = b.getInt((50 * 192 + 90) * 4)
-        for (k in 0..2) assertEquals(0.935, (px shr (10 * k) and 1023) / 1023.0, 0.02)
+        for (k in 0..2) assertEquals(0.935, (px shr (8 * k) and 255) / 255.0, 0.02)
     }
 }

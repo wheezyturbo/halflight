@@ -371,6 +371,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
         tools.getValue("frame").on = s.guide != Guide.OFF
         tools.getValue("loupe").on = loupe
         tools.getValue("torch").let { it.on = c.torch; it.visibility = if (l?.hasFlash == true) View.VISIBLE else View.GONE }
+        if (stage.lenses.size > 1 && stage.lenses.map { it.tag } != c.lenses().map { it.key }) buildLenses()
         stage.lenses.forEach { it.isSelected = it.tag == l?.key }
 
         record.recording = c.recording

@@ -65,7 +65,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             plan("Main 1080p 30 sensor direct") { it.copy(source = Source.RAW, res = Res.FHD, fps = 30) }
         }
         m.highSpeed.filter { it.size == Res.FHD.size }.maxByOrNull { it.fps }?.let { h -> plan("Main 1080p ${h.fps} slow motion") { it.copy(res = Res.FHD, fps = h.fps) } }
-        for (l in c.probe.lenses.filter { it.key != m.key }.take(3)) {
+        for (l in c.lenses().filter { it.key != m.key }.take(3)) {
             val r = if (Res.UHD in c.sizesFor(l)) Res.UHD else Res.FHD
             plan("${if (l.front) "Front" else l.label(m)} camera ${r.label} 24 log", l) { it.copy(res = r, mbps = 60) }
         }

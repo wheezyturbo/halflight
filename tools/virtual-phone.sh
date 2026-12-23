@@ -30,7 +30,7 @@ boot() {
   adb devices >> emulator-log.txt; adb emu kill; sleep 3; pkill -f qemu-system; sleep 2
   return 1
 }
-boot virtualscene || boot emulated || { tail -50 emulator-log.txt; exit 1; }
+boot emulated || boot virtualscene || { tail -50 emulator-log.txt; exit 1; }
 for a in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $a 0; done
 timeout 1200 bash tools/on-emulator.sh 2>&1 | tee run-log.txt
 result=${PIPESTATUS[0]}

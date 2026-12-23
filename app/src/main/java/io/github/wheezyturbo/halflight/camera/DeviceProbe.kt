@@ -25,11 +25,16 @@ class DeviceProbe(private val context: Context) {
         val tenBit: Boolean, val hdrEditing: Boolean, val modes: List<String>, val fps: Map<Size, Int>, val caps: MediaCodecInfo.VideoCapabilities?,
     )
 
-    class Result(val lenses: List<Lens>, val encoders: List<Encoder>, val notes: List<String>) {
+    class Result(private val all: List<Lens>, val encoders: List<Encoder>, val notes: List<String>) {
+        val lenses: List<Lens> = tidy(all)
+
         /** The normal back camera: the one closest to a phone's usual 24 to 26 mm view. */
         val main: Lens? = lenses.filter { !it.front && it.physicalId == null }.let { back ->
             back.firstOrNull { it.id == "0" } ?: back.minByOrNull { abs(it.eqFocalMm - 25f) }
         }
+
+        /** The lenses again, leaving out ways in that turned out not to work. */
+        fun without(dead: Set<String>): List<Lens> = if (dead.isEmpty()) lenses else tidy(all.filter { it.key !in dead })
 
         fun encoder(mime: String, tenBit: Boolean, size: Size? = null): Encoder? = encoders
             .filter { it.mime == mime && (!tenBit || it.tenBit) && (size == null || it.caps?.isSizeSupported(size.width, size.height) != false) }
@@ -58,20 +63,7 @@ class DeviceProbe(private val context: Context) {
                 notes += "Camera $id couldn't be read: ${e.message}"
             }
         }
-        return Result(tidy(lenses), encoders(), notes)
-    }
-
-    /** Keeps one entry per real lens. A lens that opens on its own beats one inside a group. */
-    private fun tidy(all: List<Lens>): List<Lens> {
-        val out = mutableListOf<Lens>()
-        val order = compareBy<Lens>({ it.physicalId != null }, { !it.listed }, { it.id.toIntOrNull() ?: 99 })
-        for (l in all.sortedWith(order)) {
-            val seen = out.any { it.front == l.front && abs(it.focalMm - l.focalMm) < 0.05f && abs(it.eqFocalMm - l.eqFocalMm) < 1.5f }
-            // A macro or depth helper camera with a tiny picture isn't a lens to film with.
-            val big = l.sizes.any { it.width >= 1280 && it.height >= 720 }
-            if (!seen && big) out += l
-        }
-        return out.sortedWith(compareBy({ it.front }, { it.eqFocalMm }))
+        return Result(lenses, encoders(), notes)
     }
 
     private fun read(id: String, physical: String?, listed: Boolean, c: CameraCharacteristics): Lens? {
@@ -218,6 +210,19 @@ class DeviceProbe(private val context: Context) {
         private const val HIGH_SPEED_CAP = 9
         private val PROBE_SIZES = listOf(Size(3840, 2160), Size(1920, 1080), Size(3264, 2448))
         private val DR_NAMES = mapOf(1L to "standard", 2L to "HLG10", 4L to "HDR10", 8L to "HDR10+", 16L to "Dolby Vision 10-bit ref", 64L to "Dolby Vision 10-bit OEM")
+
+        /** Keeps one entry per real lens. A lens that opens on its own beats one inside a group. */
+        private fun tidy(all: List<Lens>): List<Lens> {
+            val out = mutableListOf<Lens>()
+            val order = compareBy<Lens>({ it.physicalId != null }, { !it.listed }, { it.id.toIntOrNull() ?: 99 })
+            for (l in all.sortedWith(order)) {
+                val seen = out.any { it.front == l.front && abs(it.focalMm - l.focalMm) < 0.05f && abs(it.eqFocalMm - l.eqFocalMm) < 1.5f }
+                // A macro or depth helper camera with a tiny picture isn't a lens to film with.
+                val big = l.sizes.any { it.width >= 1280 && it.height >= 720 }
+                if (!seen && big) out += l
+            }
+            return out.sortedWith(compareBy({ it.front }, { it.eqFocalMm }))
+        }
 
         fun report(r: Result, appVersion: String): String = buildString {
             append("HALFLIGHT PHONE CHECK\n")

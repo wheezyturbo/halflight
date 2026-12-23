@@ -4,8 +4,11 @@ P=io.github.wheezyturbo.halflight
 OUT=/sdcard/Android/media/$P/tests
 APKS=app/build/outputs/apk
 ./gradlew --stop > /dev/null 2>&1
-adb shell wm size 1220x2712
-adb shell wm density 440
+# Half the F6's pixels at the same size on screen, because this machine draws without a graphics chip.
+adb shell wm size 610x1356
+adb shell wm density 220
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global hide_error_dialogs 1
 adb logcat -G 8M
 adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1

@@ -31,7 +31,7 @@ class FramePacer(private val captureFps: Int, private val playbackFps: Int = cap
     /** File time of the [back]-th frame before the newest one. */
     fun ptsNs(back: Int = 0): Long = (lastIndex - back) * Exposure.SECOND / playbackFps
 
-    companion object { const val MAX_REPEAT = 8 }
+    companion object { const val MAX_REPEAT = 30 }
 }
 
 object Timecode {
