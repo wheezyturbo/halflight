@@ -61,6 +61,10 @@ class FilmTest {
         main { c.change { Settings(mbps = 12, codec = Codec.AVC, res = Res.HD, fps = 24).let(change) }; c.resume(0) }
         Tools.until(12_000, "the camera, $said") { c.streaming }
         Tools.until(12_000, "light readings, $said") { meter != null }
+        // The virtual phone's camera ignores the log curve. The app notices and starts it again.
+        Thread.sleep(3000)
+        Tools.until(12_000, "the camera to settle, $said") { c.streaming }
+        Thread.sleep(500)
     }
 
     private fun film(ms: Long): File {

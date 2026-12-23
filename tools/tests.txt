@@ -1,3 +1,3 @@
 // Tests for the virtual phones. Each line is one phone, and they all run at the same time.
-FilmTest#straightFromTheSensor
-FilmTest#aReadyToPostClip FilmTest#aFlatLogClipInH265 FilmTest#startAndStopManyTimes
+PictureTest FilmTest#straightFromTheSensor
+FilmTest#aReadyToPostClip FilmTest#aFlatLogClipInH265

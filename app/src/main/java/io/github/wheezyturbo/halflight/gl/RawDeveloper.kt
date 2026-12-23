@@ -81,8 +81,16 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
         // The last row may stop short of the stride, so its width comes from the picture itself.
         val used = if (packed) w * 5 / 4 else w
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, texels)
-        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, used, h, GLES30.GL_RED_INTEGER,
-            if (packed) GLES30.GL_UNSIGNED_BYTE else GLES30.GL_UNSIGNED_SHORT, data)
+        // In bands, because some graphics drivers stall on one very large copy.
+        val from = data.duplicate()
+        var y = 0
+        while (y < h) {
+            val rows = minOf(BAND, h - y)
+            from.position(y * stride)
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, y, used, rows, GLES30.GL_RED_INTEGER,
+                if (packed) GLES30.GL_UNSIGNED_BYTE else GLES30.GL_UNSIGNED_SHORT, from)
+            y += rows
+        }
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
 
@@ -118,6 +126,8 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
     }
 
     companion object {
+        private const val BAND = 256
+
         const val FULL_SCREEN = """#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
