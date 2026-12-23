@@ -660,12 +660,12 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
         if (!control.streaming) { toast("The camera isn't ready yet."); return }
         checkLine = "Starting"
         checkReport = null
-        check = PhoneCheck(control, File(cacheDir, "check"), { i, n, name -> checkLine = "$i of $n: $name"; if (sheet.current == "check") openCheck() }, { text ->
+        check = PhoneCheck(control, File(cacheDir, "check"), { i, n, name -> checkLine = "$i of $n: $name"; if (made != null && sheet.current == "check") openCheck() }, { text ->
             check = null
             checkReport = text
             runCatching { File(filesDir, "phone-check.txt").writeText(text) }
             Thread { runCatching { save("Halflight_phone_check.txt", "text/plain", text) } }.start()
-            openCheck()
+            if (made != null) openCheck()
         }).also { it.start() }
         openCheck()
     }

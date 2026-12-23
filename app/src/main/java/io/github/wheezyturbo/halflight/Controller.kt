@@ -48,7 +48,11 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         fun onClips(clips: List<Clip>)
     }
 
+    private var closed = false
+
+    /** Stays empty once the screen has gone, whoever sets it, so late news can't reach a dead screen. */
     var ui: Ui? = null
+        set(v) { field = if (closed) null else v }
     val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
 
@@ -156,13 +160,16 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     }
 
     fun release() {
+        closed = true
+        ui = null
         pause()
         power.removeThermalStatusListener(heatListener)
         io.shutdown()
         io.awaitTermination(6, java.util.concurrent.TimeUnit.SECONDS)
         engine.release()
         renderer.release()
-        settings.save(context)
+        // The phone check's own settings are never kept.
+        if (privateFolder == null) settings.save(context)
     }
 
     fun setScreen(s: Surface?, w: Int, h: Int) = renderer.setScreen(s, w, h)

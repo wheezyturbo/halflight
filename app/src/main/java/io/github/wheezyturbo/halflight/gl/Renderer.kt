@@ -242,11 +242,18 @@ class Renderer(private val listener: Listener) {
         this.sink = sink
     }
 
-    fun stopFile() = onGl {
-        sink = null
-        file?.let { egl.drop(it) }
-        file = null
+    fun stopFile() {
+        stopping = true
+        onGl {
+            stopping = false
+            sink = null
+            file?.let { egl.drop(it) }
+            file = null
+        }
     }
+
+    // Lets a stop cut short a run of repeated frames that a slow encoder is still taking.
+    @Volatile private var stopping = false
 
     fun onFrameInfo(info: FrameInfo) { if (source == Source.RAW) handler.post { raw?.info(info) } }
 
@@ -345,6 +352,7 @@ class Renderer(private val listener: Listener) {
         if (f != null && k != null) {
             val copies = k.accept(ts)
             for (i in copies - 1 downTo 0) {
+                if (stopping) break
                 if (!egl.use(f, fileTen)) error("The recorder's surface was lost")
                 val p = program("record")
                 p.use()

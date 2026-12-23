@@ -10,6 +10,11 @@ adb shell wm density 220
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global hide_error_dialogs 1
 adb logcat -G 8M
+# Google's own background apps take most of this slow phone's time and aren't needed here.
+for a in com.google.android.gms com.google.android.googlequicksearchbox com.google.android.as com.google.android.partnersetup com.android.vending; do
+  adb shell pm disable-user --user 0 $a 2>&1 | tail -1
+done
+sleep 10
 adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT

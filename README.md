@@ -21,6 +21,22 @@ It was built for the Poco F6, but it reads what each phone can do and offers onl
   Still a test.
 - **Phone check:** records a few seconds in each mode and writes down what the phone really did.
 
+## First things to try
+
+1. Choose **Ready to post** on the first screen, then film ten seconds in daylight at 4K 24.
+2. Turn the phone on its side and try the looks (the three circles, top left).
+3. Open the light bulb for six shots to practise, each with the camera already set.
+4. Run **Settings > Check this phone** and keep the result. It shows what the phone really does.
+
+Clips are saved in the gallery under `DCIM/Halflight`.
+
+## What has been tested
+
+On virtual phones: opening, filming, stopping, both ways up, each lens, log, looks, the raw mode at
+a small size, sound that starts with the picture, and the phone check. A virtual phone is slow and
+has no 10-bit recording, so these still need a real one: true frame rates, 4K, 10-bit files, 60
+frames, lens stabilisation, heat, and how the footage looks.
+
 ## Building it
 
 `./gradlew assembleRelease` with Android SDK 36 and Java 17. GitHub Actions does the same on every
