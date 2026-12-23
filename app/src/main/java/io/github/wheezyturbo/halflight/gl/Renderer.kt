@@ -54,6 +54,8 @@ class Meter(
     val waveB: IntArray,
     /** The same number twice running means the camera sent the same picture twice. */
     val fingerprint: Int = 0,
+    /** Extra brightness that was in this picture. */
+    val gain: Float = 1f,
 ) {
     companion object {
         const val COLS = 96
@@ -68,6 +70,8 @@ interface FrameSink {
     fun accept(timestampNs: Long): Int
     /** File time for a copy, counted back from the newest. */
     fun ptsNs(back: Int): Long
+    /** How long the last frame took to draw and hand over. */
+    fun drew(ns: Long)
 }
 
 /** Takes frames from the camera and draws them to the screen, the file and the scopes. */
@@ -119,6 +123,7 @@ class Renderer(private val listener: Listener) {
     private var meterTex = 0
     private val pbo = IntArray(2)
     private val pboTime = LongArray(2)
+    private val pboGain = FloatArray(2) { 1f }
     private var pboAt = 0
     private var frames = 0L
     private var rateFrom = 0L
@@ -331,6 +336,9 @@ class Renderer(private val listener: Listener) {
         })
     }
 
+    /** Extra brightness on top of what the sensor gives. */
+    @Volatile var gain = 1f
+
     /** The part of the camera picture that matches the shape of the file. */
     private fun crop(p: Program) {
         val s = if (source == Source.RAW) outSize else streamSize
@@ -339,6 +347,7 @@ class Renderer(private val listener: Listener) {
         val w = if (a > b) b / a else 1f
         val h = if (a > b) 1f else a / b
         p.set("uCrop", (1 - w) / 2, (1 - h) / 2, w, h)
+        p.set("uGain", gain)
     }
 
     private fun bind(tex: Int, target: Int, p: Program) {
@@ -381,6 +390,14 @@ class Renderer(private val listener: Listener) {
     @Volatile var measureAll = false
 
     private var detailWanted: java.util.concurrent.CompletableFuture<Double>? = null
+
+    /** The sensor's own numbers from the next raw picture, or null when there is none. */
+    fun rawLevels(): String? {
+        val r = raw ?: return null
+        val f = java.util.concurrent.CompletableFuture<String>()
+        r.levelsWanted = f
+        return runCatching { f.get(2, TimeUnit.SECONDS) }.getOrNull()
+    }
 
     /** How much fine detail the middle of the picture holds, at full size. Waits for the next picture. */
     fun detail(): Double? {
@@ -429,7 +446,9 @@ class Renderer(private val listener: Listener) {
                 if (!egl.swap(f)) Log.w(TAG, "the encoder didn't take a frame")
             }
             egl.rest()
-            slowestMs = maxOf(slowestMs, (System.nanoTime() - from) / 1_000_000)
+            val took = System.nanoTime() - from
+            slowestMs = maxOf(slowestMs, took / 1_000_000)
+            k.drew(took)
         }
 
         if (measureAll || frames % 3 == 0L || frames < 3) meter(ts, tex, target)
@@ -519,6 +538,7 @@ class Renderer(private val listener: Listener) {
         GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo[pboAt])
         GLES30.glReadPixels(0, 0, MW, MH, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, 0)
         pboTime[pboAt] = ts
+        pboGain[pboAt] = gain
         pboAt = 1 - pboAt
         if (pboTime[pboAt] != 0L) {
             GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo[pboAt])
@@ -527,7 +547,7 @@ class Renderer(private val listener: Listener) {
                 val bytes = ByteArray(MW * MH * 4)
                 m.get(bytes)
                 GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER)
-                listener.onMeter(count(bytes, pboTime[pboAt]))
+                listener.onMeter(count(bytes, pboTime[pboAt], pboGain[pboAt]))
             }
         }
         GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
@@ -567,7 +587,7 @@ class Renderer(private val listener: Listener) {
         private val CLIP_CODE = ((HalfLog.encode(HalfLog.CLIP * 0.94)) * 255).toInt()
 
         /** Turns the tiny picture into scope counts and one light reading, weighted to the middle. */
-        fun count(b: ByteArray, ts: Long): Meter {
+        fun count(b: ByteArray, ts: Long, gain: Float = 1f): Meter {
             val hist = IntArray(Meter.BINS)
             val w = IntArray(Meter.COLS * Meter.LEVELS)
             val wr = IntArray(Meter.COLS * Meter.LEVELS)
@@ -598,7 +618,7 @@ class Renderer(private val listener: Listener) {
                     if (maxOf(r, g, bl) >= CLIP_CODE) clip++
                 }
             }
-            return Meter(ts, sum / weight, clip.toDouble() / (MW * MH), hist, w, wr, wg, wb, b.contentHashCode())
+            return Meter(ts, sum / weight, clip.toDouble() / (MW * MH), hist, w, wr, wg, wb, b.contentHashCode(), gain)
         }
     }
 }

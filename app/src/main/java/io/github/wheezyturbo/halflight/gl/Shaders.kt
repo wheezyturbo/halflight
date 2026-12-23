@@ -30,6 +30,14 @@ void main() {
 }
 """
 
+    // Brightens past the point where the sensor's own ISO stops. At 1 or less the picture is untouched.
+    private const val GAIN = """uniform float uGain;
+vec3 readLog(vec2 uv) {
+  vec3 y = fromCamera(uv);
+  return uGain > 1.0 ? halflogEncode(halflogDecode(y) * uGain) : y;
+}
+"""
+
     private fun head(input: Input): String {
         val ext = when (input) {
             Input.CAMERA_LOG, Input.CAMERA_PLAIN, Input.CAMERA_HLG -> "#extension GL_OES_EGL_image_external_essl3 : require\n"
@@ -42,22 +50,22 @@ void main() {
             Input.TEXTURE_LOG -> "sampler2D"
         }
         val read = when (input) {
-            Input.CAMERA_LOG, Input.TEXTURE_LOG -> "vec3 readLog(vec2 uv) { return texture(uTex, uv).rgb; }"
+            Input.CAMERA_LOG, Input.TEXTURE_LOG -> "vec3 fromCamera(vec2 uv) { return texture(uTex, uv).rgb; }"
             Input.CAMERA_PLAIN -> """
-vec3 readLog(vec2 uv) {
+vec3 fromCamera(vec2 uv) {
   vec3 v = texture(uTex, uv).rgb;
   vec3 lin = mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), v));
   return halflogEncode(lin * 1.15);
 }"""
             Input.CAMERA_HLG_YUV -> """
-vec3 readLog(vec2 uv) {
+vec3 fromCamera(vec2 uv) {
   vec3 y = texture(uTex, uv).xyz;
   float l = (y.x - 0.06256) * 1.16781;
   float u = (y.y - 0.50049) * 1.14174;
   float v = (y.z - 0.50049) * 1.14174;
   return hlgToLog(vec3(l + 1.4746 * v, l - 0.16455 * u - 0.57135 * v, l + 1.8814 * u));
 }"""
-            Input.CAMERA_HLG -> "vec3 readLog(vec2 uv) { return hlgToLog(texture(uTex, uv).rgb); }"
+            Input.CAMERA_HLG -> "vec3 fromCamera(vec2 uv) { return hlgToLog(texture(uTex, uv).rgb); }"
         }
         val hlg = if (input == Input.CAMERA_HLG || input == Input.CAMERA_HLG_YUV) """
 vec3 hlgToLog(vec3 e) {
@@ -71,7 +79,7 @@ vec3 hlgToLog(vec3 e) {
   return halflogEncode(c);
 }""" else ""
         return "#version 300 es\n$ext" + "precision highp float;\nprecision highp int;\nprecision highp sampler3D;\n" +
-            "uniform highp $sampler uTex;\nin vec2 vUv;\nlayout(location = 0) out vec4 oColor;\n" + HalfLog.GLSL + hlg + read + "\n" +
+            "uniform highp $sampler uTex;\nin vec2 vUv;\nlayout(location = 0) out vec4 oColor;\n" + HalfLog.GLSL + hlg + read + "\n" + GAIN +
             "const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);\n"
     }
 

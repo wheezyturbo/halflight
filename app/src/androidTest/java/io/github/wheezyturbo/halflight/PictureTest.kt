@@ -155,6 +155,21 @@ class PictureTest {
         return b to stride
     }
 
+    @Test fun gainIsAWholeNumberOfStops() {
+        // A grey one stop under middle, brightened by two, has to land exactly on middle grey.
+        val y = HalfLog.encode(HalfLog.MID_GREY / 2).toFloat()
+        val t = source(4, 4) { _, _ -> floatArrayOf(y, y, y) }
+        val p = Program(Shaders.VERTEX, Shaders.record(Shaders.Input.TEXTURE_LOG))
+        for ((gain, light) in listOf(1f to 0.5, 2f to 1.0, 4f to 2.0)) {
+            target(8, 8)
+            plain(p); p.set("uUseLut", false); p.set("uGain", gain)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1); GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lut(Look.all[0].toLut(3)))
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+            assertEquals("gain $gain", HalfLog.encode(HalfLog.MID_GREY * light) * 255, read(8, 8)(4, 4)[1].toDouble(), 2.5)
+        }
+    }
+
     @Test fun rawFramesBecomeTheRightColours() {
         val gains = floatArrayOf(2.0f, 1f, 1f, 1.6f)
         val matrix = doubleArrayOf(1.6, -0.5, -0.1, -0.25, 1.55, -0.3, 0.05, -0.55, 1.5)

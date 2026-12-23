@@ -45,6 +45,8 @@ data class SessionSpec(
 data class Shot(
     val manualExposure: Boolean = true,
     val iso: Int = 400,
+    /** Brightening by the camera's own processing, where 100 is none. */
+    val boost: Int = 100,
     val shutterNs: Long = 20_000_000,
     val evThirds: Int = 0,
     val autoWhite: Boolean = true,
@@ -68,6 +70,8 @@ class FrameInfo(
     val diopters: Float, val focusing: Boolean, val focused: Boolean,
     val gains: FloatArray?, val matrix: DoubleArray?, val tonemapMode: Int,
     val shading: FloatArray?, val shadingCols: Int, val shadingRows: Int, val black: FloatArray?,
+    /** The ISO this frame was asked for, or 0 when the camera chose. */
+    val askedIso: Int = 0, val boost: Int = 100,
 )
 
 /** Owns the camera. Every camera call happens on its own thread. */
@@ -289,6 +293,7 @@ class CameraEngine(context: Context, private val listener: Listener) {
             b.set(CaptureRequest.SENSOR_FRAME_DURATION, frame)
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, shot.shutterNs.coerceIn(l.shutterMin, minOf(l.shutterMax, frame)))
             b.set(CaptureRequest.SENSOR_SENSITIVITY, shot.iso.coerceIn(l.isoMin, l.isoMax))
+            if (l.boostMax > 100 && s.source != Source.RAW) b.set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, shot.boost.coerceIn(100, l.boostMax))
         } else {
             b.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON)
             b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, shot.evThirds)
@@ -376,6 +381,8 @@ class CameraEngine(context: Context, private val listener: Listener) {
                     shading = map?.let { FloatArray(it.gainFactorCount).also { a -> it.copyGainFactors(a, 0) } },
                     shadingCols = map?.columnCount ?: 0, shadingRows = map?.rowCount ?: 0,
                     black = if (raw) result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL) else null,
+                    askedIso = if (r.get(CaptureRequest.CONTROL_AE_MODE) == CameraMetadata.CONTROL_AE_MODE_OFF) r.get(CaptureRequest.SENSOR_SENSITIVITY) ?: 0 else 0,
+                    boost = (result.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100).coerceAtLeast(100),
                 ),
             )
         }

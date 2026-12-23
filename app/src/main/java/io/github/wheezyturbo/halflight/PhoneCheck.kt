@@ -106,7 +106,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             val ask = c.settings.fps
             val dropped = r.dropped
             val live = c.measuredFps
-            val more = "frames ${r.frames}, late at [${r.lateAt.joinToString(" ")}], camera skipped ${c.cameraGaps}, slowest draw ${c.renderer.slowestMs} ms, $look"
+            val more = "frames ${r.frames}, run-up ${r.runUp}, late at [${r.lateAt.joinToString(" ")}], camera skipped ${c.cameraGaps}, slowest draw ${c.renderer.slowestMs} ms, $look"
             onMain { c.stopRecording() }
             if (!latch.await(20, TimeUnit.SECONDS)) return "$got, the file never finished"
             val f = made.firstOrNull()?.file ?: return "$got, no file. ${problem.orEmpty()}"
@@ -131,6 +131,8 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
         }
         Thread.sleep(1000)
         val detail = c.renderer.detail()
+        val raw = c.renderer.rawLevels()
+        val part = "sensor ${c.lastInfo?.iso} asked ${c.lastInfo?.askedIso}, processing ${c.lastInfo?.boost}, drawing ${n(c.renderer.gain.toDouble())}"
         onMain { c.renderer.measureAll = false; c.ui = saved }
         val all = seen.toList()
         if (all.size < 2) return "no pictures measured"
@@ -139,7 +141,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
         val total = m.histogram.sum()
         fun level(share: Double): Int { var n = 0; for ((i, v) in m.histogram.withIndex()) { n += v; if (n >= total * share) return i * 100 / Meter.BINS }; return 100 }
         return "same picture twice %d of %d, asked ISO %d, light %.4f, levels %d/%d/%d, detail %.1f".format(
-            Locale.ROOT, same, all.size, c.askedIso, m.light, level(0.05), level(0.5), level(0.95), detail ?: -1.0)
+            Locale.ROOT, same, all.size, c.askedIso, m.light, level(0.05), level(0.5), level(0.95), detail ?: -1.0) + ", $part" + (raw?.let { ", $it" } ?: "")
     }
 
     /** Moves focus and white balance by hand and reads back what the camera did. */
@@ -157,6 +159,14 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             Thread.sleep(900)
             out.append("  focus asked ${n(d.toDouble())}: at ${n(c.liveDiopters.toDouble())}, detail ${n(c.renderer.detail() ?: -1.0)}\n")
         }
+        onMain { c.change { it.copy(autoFocus = true) } }
+        // Each step should double the light, whether the sensor, the processing or the drawing does it.
+        for (iso in listOf(200, 400, 800, 1600, 3200)) {
+            onMain { c.change { it.copy(autoIso = false, iso = iso, naturalShutter = false, shutterNs = 20_000_000) } }
+            Thread.sleep(900)
+            out.append("  brightness at ISO $iso: ${look()}\n")
+        }
+        onMain { c.change { it.copy(autoIso = true, naturalShutter = true) } }
         for (k in listOf(3200, 5600, 8000)) {
             onMain { c.change { it.copy(autoFocus = true, autoWhite = false, kelvin = k) } }
             Thread.sleep(700)

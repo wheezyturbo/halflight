@@ -60,8 +60,22 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
         } else GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, buf)
     }
 
+    /** Set to get the sensor's own numbers for the next picture. For the phone check. */
+    @Volatile var levelsWanted: java.util.concurrent.CompletableFuture<String>? = null
+
+    private fun levels(b: ByteBuffer, stride: Int): String {
+        val d = b.duplicate().order(java.nio.ByteOrder.nativeOrder())
+        val v = IntArray(4096) { i ->
+            val x = (i % 64) * (raw.size.width / 64) + i / 64 % 2
+            val y = (i / 64) * (raw.size.height / 64) + i % 2
+            if (packed) (d.get(y * stride + x / 4 * 5 + x % 4).toInt() and 255) shl 2 else d.getShort(y * stride + x * 2).toInt() and 0xffff
+        }.also { it.sort() }
+        return "sensor numbers ${v[0]}/${v[205]}/${v[2048]}/${v[3891]}/${v[4095]}, black now ${black.joinToString("/") { "%.1f".format(java.util.Locale.ROOT, it) }}"
+    }
+
     fun develop(image: Image): Int {
         val plane = image.planes[0]
+        levelsWanted?.let { f -> levelsWanted = null; f.complete(levels(plane.buffer, plane.rowStride)) }
         if (!VIRTUAL) return develop(plane.buffer, plane.rowStride)
         // A virtual phone can't hand camera memory straight to its graphics, so it gets a copy.
         val from = plane.buffer

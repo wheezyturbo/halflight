@@ -71,6 +71,8 @@ class Lens(
     val blackLevel: IntArray,
     val cfa: Int,
     val colourKeys: String = "",
+    /** The most the camera's own processing will brighten a picture, where 100 is none. */
+    val boostMax: Int = 100,
 ) {
     class RawSize(val format: Int, val size: Size, val minDuration: Long, val stall: Long)
     class HighSpeed(val size: Size, val fps: Int)

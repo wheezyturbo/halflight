@@ -129,6 +129,7 @@ class DeviceProbe(private val context: Context) {
             hyperfocalDiopters = c.get(CC.LENS_INFO_HYPERFOCAL_DISTANCE) ?: 0f,
             focusCalibrated = (c.get(CC.LENS_INFO_FOCUS_DISTANCE_CALIBRATION) ?: 0) > 0,
             sensorColor = color(c),
+            boostMax = c.get(CC.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE)?.upper ?: 100,
             colourKeys = listOf("colour1" to CC.SENSOR_COLOR_TRANSFORM1, "colour2" to CC.SENSOR_COLOR_TRANSFORM2, "forward1" to CC.SENSOR_FORWARD_MATRIX1,
                 "forward2" to CC.SENSOR_FORWARD_MATRIX2, "calibration1" to CC.SENSOR_CALIBRATION_TRANSFORM1).joinToString(" ") { (n, k) ->
                 val m = runCatching { c.get(k) }.getOrNull()
@@ -255,7 +256,7 @@ class DeviceProbe(private val context: Context) {
                 append("  noise modes ${l.nrModes.sorted()}, sharpening modes ${l.edgeModes.sorted()}\n")
                 append("  focus modes ${l.afModes.sorted()}, closest ${l.minFocusDiopters} diopters, calibrated ${yes(l.focusCalibrated)}, tap areas ${l.afRegions}\n")
                 append("  zoom ${l.zoomMin} to ${l.zoomMax}, colour data ${yes(l.sensorColor.usable && l.sensorColor !== SensorColor.GENERIC)}, clock ${if (l.realtimeClock) "realtime" else "unknown"}, turned ${l.sensorOrientation}\n")
-                append("  sensor levels black ${l.blackLevel.joinToString("/")} white ${l.whiteLevel}, pattern ${l.cfa}, colour keys ${l.colourKeys}\n")
+                append("  sensor levels black ${l.blackLevel.joinToString("/")} white ${l.whiteLevel}, pattern ${l.cfa}, processing gain up to ${l.boostMax}, colour keys ${l.colourKeys}\n")
             }
             append("\nVIDEO ENCODERS\n")
             for (e in r.encoders) {

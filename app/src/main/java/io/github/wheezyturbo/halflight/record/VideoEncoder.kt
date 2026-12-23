@@ -36,6 +36,56 @@ class VideoEncoder(val spec: VideoSpec, private val writer: ClipWriter, private 
     val surface: Surface
     val name: String get() = codec.name
 
+    // A take starts on the first full picture after the phone has got up to speed. Until then the
+    // encoded frames wait here, in case the take is stopped before that.
+    private class Early(val data: java.nio.ByteBuffer, val info: MediaCodec.BufferInfo)
+    private val gate = Any()
+    private val early = ArrayDeque<Early>()
+    private var keepFromUs = -1L
+    private var startUs = -1L
+
+    /** Called with the file time that became zero. */
+    @Volatile var onStart: (Long) -> Unit = {}
+    val started: Boolean get() = synchronized(gate) { spec.direct || startUs >= 0 }
+
+    /** The phone is up to speed. Start the clip at the next full picture from this moment on. */
+    fun keepFrom(us: Long) {
+        synchronized(gate) { if (startUs < 0) keepFromUs = us }
+        askForFullPicture()
+    }
+
+    /** Starts the clip with whatever there is. */
+    fun keepEverything() = synchronized(gate) {
+        if (spec.direct || startUs >= 0) return@synchronized
+        startUs = early.firstOrNull()?.info?.presentationTimeUs ?: 0L
+        onStart(startUs)
+        while (early.isNotEmpty()) early.removeFirst().let { keep(it.data, it.info) }
+    }
+
+    private fun keep(data: java.nio.ByteBuffer, info: MediaCodec.BufferInfo) {
+        info.presentationTimeUs -= startUs
+        writer.write(data, info, true)
+    }
+
+    private fun sort(data: java.nio.ByteBuffer, info: MediaCodec.BufferInfo) = synchronized(gate) {
+        if (startUs < 0) {
+            val full = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+            if (keepFromUs < 0 || info.presentationTimeUs < keepFromUs || !full) {
+                val copy = java.nio.ByteBuffer.allocateDirect(info.size)
+                data.position(info.offset)
+                data.limit(info.offset + info.size)
+                copy.put(data)
+                copy.flip()
+                early.addLast(Early(copy, MediaCodec.BufferInfo().apply { set(0, info.size, info.presentationTimeUs, info.flags) }))
+                return@synchronized
+            }
+            startUs = info.presentationTimeUs
+            early.clear()
+            onStart(startUs)
+        }
+        keep(data, info)
+    }
+
     init {
         var made: MediaCodec? = null
         try {
@@ -95,8 +145,7 @@ class VideoEncoder(val spec: VideoSpec, private val writer: ClipWriter, private 
             try {
                 val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                 if (!config && info.size > 0) c.getOutputBuffer(i)?.let {
-                    if (spec.direct) onGrid(info)
-                    writer.write(it, info, true)
+                    if (spec.direct) { onGrid(info); writer.write(it, info, true) } else sort(it, info)
                 }
                 c.releaseOutputBuffer(i, false)
             } catch (e: IllegalStateException) {

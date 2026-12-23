@@ -57,7 +57,17 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
 
-    val probe: DeviceProbe.Result = DeviceProbe(context).run()
+    var probe: DeviceProbe.Result = DeviceProbe(context).run()
+        private set
+    private var probedWithPermission = Permissions.hasCamera(context)
+
+    /** Android hides focus distance and colour measurements until the camera is allowed, so look again then. */
+    private fun lookAgain() {
+        if (probedWithPermission || !Permissions.hasCamera(context)) return
+        probedWithPermission = true
+        probe = DeviceProbe(context).run()
+        lensList = probe.without(dead)
+    }
     val renderer = Renderer(this)
     private val engine = CameraEngine(context, this)
     private val sound = SoundInput(context, { l, r, c -> main.post { ui?.onLevels(l, r, c) } }, { main.post { say("The microphone stopped.") } })
@@ -147,6 +157,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     fun resume(displayDegrees: Int) {
         this.displayDegrees = displayDegrees
         active = true
+        lookAgain()
         open()
         startSound()
     }
@@ -258,8 +269,23 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
 
     fun isoRange(): IntRange {
         val l = lens ?: return 100..3200
-        val top = if (source == Source.RAW && l.analogIsoMax > l.isoMin) l.analogIsoMax else l.isoMax
-        return l.isoMin..maxOf(top, l.isoMin + 1)
+        // Past what the sensor manages, the picture is brightened instead, which costs grain.
+        return l.isoMin..maxOf(l.isoMax, MOST_ISO)
+    }
+
+    /** The highest ISO each lens really gave, for lenses that stop short of what they list. */
+    private val isoCaps = HashMap<String, Int>()
+    private var capMisses = 0
+
+    private fun sensorTop(l: Lens): Int = isoCaps["${l.key} ${source.name}"]
+        ?: if (source == Source.RAW && l.analogIsoMax > l.isoMin) l.analogIsoMax else l.isoMax
+
+    /** Splits an ISO into what the sensor gives, what the camera's processing adds, and what the drawing adds. */
+    private fun split(iso: Int, l: Lens): Triple<Int, Int, Float> {
+        val sensor = iso.coerceIn(l.isoMin, maxOf(sensorTop(l), l.isoMin))
+        val rest = (iso.toFloat() / sensor).coerceAtLeast(1f)
+        val boost = if (source == Source.RAW) 100 else (rest * 100).toInt().coerceIn(100, maxOf(100, l.boostMax))
+        return Triple(sensor, boost, (rest * 100 / boost).coerceAtLeast(1f))
     }
 
     private fun open() {
@@ -362,9 +388,11 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val s = settings
         val l = lens
         val white = if (!s.autoWhite && l != null) byHand(l, s) else null
+        val parts = if (l != null && !highSpeed) split(if (s.autoIso) autoIsoNow else s.iso.coerceIn(isoRange()), l) else null
+        renderer.gain = parts?.third ?: 1f
         return Shot(
             manualExposure = !highSpeed,
-            iso = if (s.autoIso) autoIsoNow else s.iso.coerceIn(isoRange()),
+            iso = parts?.first ?: 400, boost = parts?.second ?: 100,
             shutterNs = if (s.autoIso) autoShutterNow else s.shutterNs,
             evThirds = s.evThirds,
             autoWhite = s.autoWhite, lockWhite = s.autoWhite && s.holdWhite && recording,
@@ -641,14 +669,18 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     override fun onFrameInfo(info: FrameInfo) {
         renderer.onFrameInfo(info)
         synchronized(exposures) {
-            exposures[exposureAt] = info.iso * info.shutterNs
+            exposures[exposureAt] = info.iso * info.shutterNs / 100 * info.boost
             exposureTimes[exposureAt] = info.timestamp
             exposureAt = (exposureAt + 1) % exposures.size
         }
         if (lastStamp != 0L && info.frameDurationNs > 0 && info.timestamp - lastStamp > info.frameDurationNs * 3 / 2) cameraGaps++
         lastStamp = info.timestamp
         lastInfo = info
-        liveIso = info.iso
+        liveIso = if (highSpeed) info.iso else (info.iso * info.boost / 100f * renderer.gain).toInt()
+        if (info.askedIso > info.iso * 1.08f && info.iso > 0) {
+            // Give the camera time to catch up before deciding that this is as far as it goes.
+            if (++capMisses == 12) main.post { lens?.let { isoCaps["${it.key} ${source.name}"] = info.iso; push() } }
+        } else capMisses = 0
         liveShutter = info.shutterNs
         liveDiopters = info.diopters
         focusState = if (info.focused) 2 else if (info.focusing) 1 else 0
@@ -719,7 +751,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         main.post {
             lastPictureAt = android.os.SystemClock.elapsedRealtime()
             checkCurve(m)
-            if (settings.autoIso && streaming && !highSpeed && e > 0) expose(m, e)
+            if (settings.autoIso && streaming && !highSpeed && e > 0) expose(m, (e * m.gain.toDouble()).toLong())
             ui?.onMeter(m)
         }
     }
@@ -753,6 +785,8 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         private const val RESERVE = 400_000_000L
         /** Long enough for a phone, and stretched by tests on machines with no graphics chip. */
         var pictureWait = 6000L
+        /** Automatic ISO still stops at the setting. This is as far as anyone can turn it by hand. */
+        private const val MOST_ISO = 6400
         /** Lets tests film a tiny picture on machines with no graphics chip. */
         var testSize: Size? = null
         /** Lets tests try the slow motion route on a camera that has no slow motion. */
