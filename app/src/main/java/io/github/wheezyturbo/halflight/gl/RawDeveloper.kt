@@ -24,6 +24,7 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
     private var matrix = doubleArrayOf(1.6, -0.5, -0.1, -0.2, 1.5, -0.3, 0.0, -0.5, 1.5)
     private var black = FloatArray(4) { lens.blackLevel[it].toFloat() }
     private var shadeSize = 0 to 0
+    private var copy: ByteBuffer? = null
 
     init {
         outTex = Gl.texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR)
@@ -61,7 +62,14 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
 
     fun develop(image: Image): Int {
         val plane = image.planes[0]
-        return develop(plane.buffer, plane.rowStride)
+        if (!VIRTUAL) return develop(plane.buffer, plane.rowStride)
+        // A virtual phone can't hand camera memory straight to its graphics, so it gets a copy.
+        val from = plane.buffer
+        val to = copy?.takeIf { it.capacity() >= from.remaining() } ?: ByteBuffer.allocateDirect(from.remaining()).also { copy = it }
+        to.clear()
+        to.put(from)
+        to.flip()
+        return develop(to, plane.rowStride)
     }
 
     /** @param stride bytes from one row to the next */
@@ -81,16 +89,8 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
         // The last row may stop short of the stride, so its width comes from the picture itself.
         val used = if (packed) w * 5 / 4 else w
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, texels)
-        // In bands, because some graphics drivers stall on one very large copy.
-        val from = data.duplicate()
-        var y = 0
-        while (y < h) {
-            val rows = minOf(BAND, h - y)
-            from.position(y * stride)
-            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, y, used, rows, GLES30.GL_RED_INTEGER,
-                if (packed) GLES30.GL_UNSIGNED_BYTE else GLES30.GL_UNSIGNED_SHORT, from)
-            y += rows
-        }
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, used, h, GLES30.GL_RED_INTEGER,
+            if (packed) GLES30.GL_UNSIGNED_BYTE else GLES30.GL_UNSIGNED_SHORT, data)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
 
@@ -126,7 +126,7 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
     }
 
     companion object {
-        private const val BAND = 256
+        private val VIRTUAL = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
 
         const val FULL_SCREEN = """#version 300 es
 void main() {
