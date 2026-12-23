@@ -1,0 +1,11 @@
+<!-- A sun half below the horizon, inside a lens. Drawn for Halflight. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M30,54 A24,24 0 0 1 78,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="54" android:startColor="#FFD9A0" android:endColor="#FF8A4C" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#8F9DF2" android:pathData="M31.5,58.5 H76.5 A23.5,23.5 0 0 1 74.6,65 H33.4 A23.5,23.5 0 0 1 31.5,58.5 Z" />
+    <path android:fillColor="#6473CE" android:pathData="M36.4,69 H71.6 A24,24 0 0 1 64.2,75.4 H43.8 A24,24 0 0 1 36.4,69 Z" />
+</vector>
