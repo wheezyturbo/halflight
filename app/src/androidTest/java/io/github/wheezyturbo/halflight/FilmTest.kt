@@ -55,7 +55,7 @@ class FilmTest {
         }
     }
 
-    @After fun stop() { Controller.testSize = null; main { c.ui = null; c.release() } }
+    @After fun stop() { Controller.testSize = null; Controller.alwaysDirect = false; main { c.ui = null; c.release() } }
 
     /** No graphics chip here, so a take holds as many pictures as the machine can manage. */
     private val virtual = android.os.Build.HARDWARE == "ranchu"
@@ -204,9 +204,22 @@ class FilmTest {
         val l = c.probe.main!!
         if (c.ratesFor(l, Res.HD).none { it.first == 60 }) return
         open { it.copy(fps = 60, slowTo = 24) }
-        val f = film(2000)
+        val f = film(if (virtual) 5000 else 2000)
         val t = check(f, "clip-slow", 1280, 720, 24, false)
-        assertTrue(t.getValue("video").times.last() > 2_500_000)
+        assertTrue("ends at ${t.getValue("video").times.last()}", t.getValue("video").times.last() > if (virtual) 400_000 else 2_500_000)
+    }
+
+    /** The route that 120 and 240 frames use, tried at an ordinary speed. */
+    @Test fun theCameraCanFeedTheEncoderItself() {
+        open { it }
+        Controller.alwaysDirect = true
+        repeat(2) {
+            val f = film(5000)
+            check(f, "clip-direct", 1280, 720, 24, false)
+            // The picture on screen has to come back before the next take.
+            meter = null
+            Tools.until(20_000, "the picture after a take, $said") { c.streaming && meter != null }
+        }
     }
 
     @Test fun straightFromTheSensor() {

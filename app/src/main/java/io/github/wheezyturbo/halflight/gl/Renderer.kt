@@ -52,6 +52,8 @@ class Meter(
     val waveR: IntArray,
     val waveG: IntArray,
     val waveB: IntArray,
+    /** The same number twice running means the camera sent the same picture twice. */
+    val fingerprint: Int = 0,
 ) {
     companion object {
         const val COLS = 96
@@ -203,6 +205,7 @@ class Renderer(private val listener: Listener) {
 
     fun closeInput() = onGl {
         generation++
+        lastTex = 0
         inputSurface?.release(); inputSurface = null
         texture?.setOnFrameAvailableListener(null)
         texture?.release(); texture = null
@@ -218,7 +221,7 @@ class Renderer(private val listener: Listener) {
         screen?.let { egl.drop(it) }
         screen = null
         if (surface != null && surface.isValid) {
-            screen = egl.window(surface, false)
+            screen = egl.window(surface, false).also { egl.neverWait(it) }
             screenSize = w to h
         }
     }
@@ -234,6 +237,16 @@ class Renderer(private val listener: Listener) {
         file = egl.window(surface, tenBit)
         // Fail here, before recording is announced, if this pairing doesn't work on the phone.
         val ok = egl.use(file!!, tenBit)
+        if (ok && lastTex != 0) {
+            // The first drawing in a new size and colour depth is slow, because the graphics driver
+            // finishes its work on the shader then. Do that now, without sending anything to the file.
+            val from = System.nanoTime()
+            fileSize = size
+            fileLut = lut
+            repeat(3) { recordPicture(lastTex, lastTarget, tenBit) }
+            GLES30.glFinish()
+            Log.i(TAG, "warming up took ${(System.nanoTime() - from) / 1_000_000} ms")
+        }
         egl.rest()
         if (!ok) { egl.drop(file!!); file = null; error("10-bit drawing isn't available") }
         fileTen = tenBit
@@ -343,35 +356,84 @@ class Renderer(private val listener: Listener) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
+    private fun recordPicture(tex: Int, target: Int, tenBit: Boolean) {
+        val p = program("record")
+        p.use()
+        GLES30.glViewport(0, 0, fileSize.width, fileSize.height)
+        crop(p)
+        p.set("uTurn", 0)
+        p.set("uMirror", false)
+        p.set("uView", 0.5f, 0.5f, 1f, 0f)
+        p.set("uDither", if (tenBit) 1f / 1023f else 1f / 255f)
+        bind(tex, target, p)
+        lut(p, fileLut)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    // The newest picture, for warming up a take.
+    private var lastTex = 0
+    private var lastTarget = 0
+
+    /** Longest time one recorded picture took to draw and hand over, for the phone check. */
+    @Volatile var slowestMs = 0L
+
+    /** Measures every picture instead of one in three. For the phone check only. */
+    @Volatile var measureAll = false
+
+    private var detailWanted: java.util.concurrent.CompletableFuture<Double>? = null
+
+    /** How much fine detail the middle of the picture holds, at full size. Waits for the next picture. */
+    fun detail(): Double? {
+        val f = java.util.concurrent.CompletableFuture<Double>()
+        handler.post { detailWanted = f }
+        return runCatching { f.get(2, TimeUnit.SECONDS) }.getOrNull()
+    }
+
+    private fun measureDetail(tex: Int, target: Int): Double {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, meterFbo)
+        GLES30.glViewport(0, 0, MW, MH)
+        val p = program("meter")
+        p.use()
+        crop(p)
+        p.set("uTurn", 0)
+        p.set("uMirror", false)
+        p.set("uView", 0.5f, 0.5f, outSize.height.toFloat() / MH, 0f)
+        p.set("uTexel", 0f, 0f)
+        bind(tex, target, p)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        val b = ByteBuffer.allocateDirect(MW * MH * 4)
+        GLES30.glReadPixels(0, 0, MW, MH, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        fun g(x: Int, y: Int) = b.get((y * MW + x) * 4 + 1).toInt() and 255
+        var sum = 0L
+        for (y in 1 until MH - 1) for (x in 1 until MW - 1) sum += kotlin.math.abs(4 * g(x, y) - g(x - 1, y) - g(x + 1, y) - g(x, y - 1) - g(x, y + 1))
+        return sum.toDouble() / ((MW - 2) * (MH - 2))
+    }
+
     private fun draw(ts: Long, tex: Int, target: Int) {
         frames++
+        lastTex = tex
+        lastTarget = target
         countRate(ts)
         // The file comes first, so a slow screen can never cost a recorded frame.
         val f = file
         val k = sink
         if (f != null && k != null) {
             val copies = k.accept(ts)
+            val from = System.nanoTime()
             for (i in copies - 1 downTo 0) {
                 if (stopping) break
                 if (!egl.use(f, fileTen)) error("The recorder's surface was lost")
-                val p = program("record")
-                p.use()
-                GLES30.glViewport(0, 0, fileSize.width, fileSize.height)
-                crop(p)
-                p.set("uTurn", 0)
-                p.set("uMirror", false)
-                p.set("uView", 0.5f, 0.5f, 1f, 0f)
-                p.set("uDither", if (fileTen) 1f / 1023f else 1f / 255f)
-                bind(tex, target, p)
-                lut(p, fileLut)
-                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+                recordPicture(tex, target, fileTen)
                 egl.time(f, k.ptsNs(i))
                 if (!egl.swap(f)) Log.w(TAG, "the encoder didn't take a frame")
             }
             egl.rest()
+            slowestMs = maxOf(slowestMs, (System.nanoTime() - from) / 1_000_000)
         }
 
-        if (frames % 3 == 0L || frames < 3) meter(ts, tex, target)
+        if (measureAll || frames % 3 == 0L || frames < 3) meter(ts, tex, target)
+        detailWanted?.let { f -> detailWanted = null; f.complete(measureDetail(tex, target)) }
 
         // At 60 frames and up the screen gets at most 60, which is all it needs.
         val now = System.nanoTime()
@@ -536,7 +598,7 @@ class Renderer(private val listener: Listener) {
                     if (maxOf(r, g, bl) >= CLIP_CODE) clip++
                 }
             }
-            return Meter(ts, sum / weight, clip.toDouble() / (MW * MH), hist, w, wr, wg, wb)
+            return Meter(ts, sum / weight, clip.toDouble() / (MW * MH), hist, w, wr, wg, wb, b.contentHashCode())
         }
     }
 }

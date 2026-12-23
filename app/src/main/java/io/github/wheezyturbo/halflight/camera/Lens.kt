@@ -70,6 +70,7 @@ class Lens(
     val whiteLevel: Int,
     val blackLevel: IntArray,
     val cfa: Int,
+    val colourKeys: String = "",
 ) {
     class RawSize(val format: Int, val size: Size, val minDuration: Long, val stall: Long)
     class HighSpeed(val size: Size, val fps: Int)
@@ -79,7 +80,13 @@ class Lens(
     val manualSensor: Boolean get() = CAP_MANUAL_SENSOR in capabilities && isoMax > isoMin && shutterMax > shutterMin
     val logInCamera: Boolean get() = tonemapModes.contains(TONEMAP_CURVE) && tonemapPoints >= 16
     val manualColor: Boolean get() = CAP_MANUAL_POST in capabilities
-    val manualFocus: Boolean get() = minFocusDiopters > 0f && AF_OFF in afModes
+    /**
+     * The closest focus, in diopters. Some phones list 0 for a lens that plainly focuses, because it
+     * offers autofocus. For those this is a guess, and the app checks that the lens really moves.
+     */
+    val focusReach: Float get() = if (minFocusDiopters > 0f) minFocusDiopters else if (focusUnlisted) 10f else 0f
+    val focusUnlisted: Boolean get() = minFocusDiopters <= 0f && AF_AUTO in afModes && AF_OFF in afModes
+    val manualFocus: Boolean get() = focusReach > 0f && AF_OFF in afModes
 
     /** The camera picture that best feeds this output size, or null if there is none. */
     fun streamFor(out: Size): Size? {
@@ -120,6 +127,7 @@ class Lens(
 
         const val TONEMAP_CURVE = 0
         const val AF_OFF = 0
+        const val AF_AUTO = 1
         const val CAP_MANUAL_SENSOR = 1
         const val CAP_MANUAL_POST = 2
         const val CAP_RAW = 3

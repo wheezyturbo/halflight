@@ -17,10 +17,16 @@ class Recorder(
 ) : FrameSink {
     private val pacer = FramePacer(spec.fps, spec.playbackFps)
     private val video = VideoEncoder(spec, writer, onError)
-    @Volatile var frames = 0L
-        private set
-    @Volatile var dropped = 0L
-        private set
+    @Volatile private var paced = 0L
+    @Volatile private var pacedDropped = 0L
+    val frames: Long get() = if (spec.direct) video.directFrames else paced
+    val dropped: Long get() = if (spec.direct) video.directMissing else pacedDropped
+
+    /** Where the camera should write when it feeds the encoder itself. */
+    val surface: android.view.Surface get() = video.surface
+
+    /** Which frames were late, as frame number and how many went missing before it. */
+    val lateAt = java.util.concurrent.CopyOnWriteArrayList<String>()
     val bytes: Long get() = writer.totalBytes
     val encoderName: String = video.name
 
@@ -28,7 +34,7 @@ class Recorder(
         try {
             val heard = sound?.beginTake(writer, bootClock) ?: false
             if (sound != null && !heard) writer.giveUpOnSound()
-            renderer.startFile(video.surface, spec.size, spec.tenBit, lut, this)
+            if (!spec.direct) renderer.startFile(video.surface, spec.size, spec.tenBit, lut, this)
         } catch (e: Exception) {
             sound?.endTake()
             video.finish()
@@ -38,10 +44,11 @@ class Recorder(
     }
 
     override fun accept(timestampNs: Long): Int {
-        if (frames == 0L) sound?.setZero(timestampNs)
+        if (paced == 0L) sound?.setZero(timestampNs)
         val n = pacer.accept(timestampNs)
-        frames = pacer.frames
-        dropped = pacer.dropped
+        paced = pacer.frames
+        if (pacer.dropped > pacedDropped && lateAt.size < 12) lateAt += "${pacer.frames}:${pacer.dropped - pacedDropped}"
+        pacedDropped = pacer.dropped
         return n
     }
 
@@ -49,7 +56,7 @@ class Recorder(
 
     /** Blocks until the file is safe. Call it off the main thread. */
     fun stop(): List<Clip> {
-        runCatching { renderer.stopFile() }
+        if (!spec.direct) runCatching { renderer.stopFile() }
         sound?.endTake()
         video.finish()
         return writer.close()

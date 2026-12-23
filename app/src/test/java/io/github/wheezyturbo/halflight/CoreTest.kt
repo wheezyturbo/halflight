@@ -147,6 +147,11 @@ class CoreTest {
 
     @Test fun brokenColourDataFallsBack() {
         val z = DoubleArray(9)
+        // With a starting point from auto balance, asking for the same temperature changes nothing.
+        val auto = WhiteBalance.Anchor(floatArrayOf(2.1f, 1f, 1f, 1.7f), SensorColor.IDENTITY, 5200)
+        for (i in 0..3) assertEquals(auto.gains[i], WhiteBalance.from(auto, 5200, 0).gains[i], 1e-3f)
+        val warm = WhiteBalance.from(auto, 8000, 0).gains
+        assertTrue(warm[0] / warm[3] > 2.1f / 1.7f)
         val w = WhiteBalance.compute(5000, 0, SensorColor(2856.0, 6504.0, z, z, z, z))
         assertTrue(w.gains.all { it.isFinite() })
     }

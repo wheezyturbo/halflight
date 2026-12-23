@@ -23,6 +23,8 @@ data class VideoSpec(
     val tenBit: Boolean,
     /** Every frame a full picture. Bigger files that scrub smoothly on a weak computer. */
     val allIntra: Boolean,
+    /** The camera writes straight into the encoder. The only way to keep up at 120 frames and more. */
+    val direct: Boolean = false,
 )
 
 /** The phone's video encoder, fed by a surface. */
@@ -55,7 +57,7 @@ class VideoEncoder(val spec: VideoSpec, private val writer: ClipWriter, private 
         // Slow motion packs more pictures into each second of the file, so the budget goes with it.
         setInteger(MediaFormat.KEY_BIT_RATE, spec.bitrate)
         setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
-        setInteger(MediaFormat.KEY_FRAME_RATE, spec.playbackFps)
+        setInteger(MediaFormat.KEY_FRAME_RATE, if (spec.direct) spec.fps else spec.playbackFps)
         setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, if (spec.allIntra) 0 else 1)
         setInteger(MediaFormat.KEY_PRIORITY, 0)
         setInteger(MediaFormat.KEY_OPERATING_RATE, spec.fps)
@@ -69,13 +71,33 @@ class VideoEncoder(val spec: VideoSpec, private val writer: ClipWriter, private 
         }
     }
 
+    // Frames straight from the camera carry the camera's clock, so they are put on the file's even grid here.
+    private var firstUs = -1L
+    private var lastIndex = -1L
+    @Volatile var directFrames = 0L
+        private set
+    @Volatile var directMissing = 0L
+        private set
+
+    private fun onGrid(info: MediaCodec.BufferInfo) {
+        if (firstUs < 0) firstUs = info.presentationTimeUs
+        val n = maxOf(lastIndex + 1, Math.round((info.presentationTimeUs - firstUs) * spec.fps / 1e6))
+        directMissing += n - lastIndex - 1
+        lastIndex = n
+        directFrames = n + 1
+        info.presentationTimeUs = n * 1_000_000L / spec.playbackFps
+    }
+
     private inner class Out : MediaCodec.Callback() {
         override fun onInputBufferAvailable(c: MediaCodec, i: Int) = Unit
 
         override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
             try {
                 val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                if (!config && info.size > 0) c.getOutputBuffer(i)?.let { writer.write(it, info, true) }
+                if (!config && info.size > 0) c.getOutputBuffer(i)?.let {
+                    if (spec.direct) onGrid(info)
+                    writer.write(it, info, true)
+                }
                 c.releaseOutputBuffer(i, false)
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "output after stop", e)

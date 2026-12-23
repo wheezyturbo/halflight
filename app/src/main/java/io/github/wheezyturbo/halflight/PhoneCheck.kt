@@ -6,6 +6,7 @@ import android.os.Handler
 import io.github.wheezyturbo.halflight.camera.DeviceProbe
 import io.github.wheezyturbo.halflight.camera.Lens
 import io.github.wheezyturbo.halflight.camera.Source
+import io.github.wheezyturbo.halflight.gl.Meter
 import io.github.wheezyturbo.halflight.record.Clip
 import java.io.File
 import java.util.Locale
@@ -37,6 +38,10 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
                 val line = runCatching { run(p) }.getOrElse { "failed: ${it.message}" }
                 lines.append("  ${p.name}: $line\n")
             }
+            if (!cancelled) {
+                main.post { onStep(plans.size, plans.size, "Focus and colour") }
+                lines.append("\nBY HAND\n").append(runCatching { byHand() }.getOrElse { "  failed: ${it.message}\n" })
+            }
             lines.append("heat level at the end ${c.heat}\n")
             folder.deleteRecursively()
             onMain { c.change { before }; c.privateFolder = null }
@@ -64,7 +69,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             plan("Main 4K 24 sensor direct") { it.copy(source = Source.RAW) }
             plan("Main 1080p 30 sensor direct") { it.copy(source = Source.RAW, res = Res.FHD, fps = 30) }
         }
-        m.highSpeed.filter { it.size == Res.FHD.size }.maxByOrNull { it.fps }?.let { h -> plan("Main 1080p ${h.fps} slow motion") { it.copy(res = Res.FHD, fps = h.fps) } }
+        for (h in m.highSpeed.filter { it.size == Res.FHD.size }.sortedBy { it.fps }) plan("Main 1080p ${h.fps} slow motion") { it.copy(res = Res.FHD, fps = h.fps, slowTo = 24) }
         for (l in c.lenses().filter { it.key != m.key }.take(3)) {
             val r = if (Res.UHD in c.sizesFor(l)) Res.UHD else Res.FHD
             plan("${if (l.front) "Front" else l.label(m)} camera ${r.label} 24 log", l) { it.copy(res = r, mbps = 60) }
@@ -76,6 +81,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
         if (!wait(6000) { c.streaming }) return "the camera didn't start"
         Thread.sleep(1500)
         val got = "${c.source.label}, ${c.size.width}x${c.size.height}"
+        val look = look()
         val latch = CountDownLatch(1)
         var made = emptyList<Clip>()
         val saved = c.ui
@@ -100,6 +106,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             val ask = c.settings.fps
             val dropped = r.dropped
             val live = c.measuredFps
+            val more = "frames ${r.frames}, late at [${r.lateAt.joinToString(" ")}], camera skipped ${c.cameraGaps}, slowest draw ${c.renderer.slowestMs} ms, $look"
             onMain { c.stopRecording() }
             if (!latch.await(20, TimeUnit.SECONDS)) return "$got, the file never finished"
             val f = made.firstOrNull()?.file ?: return "$got, no file. ${problem.orEmpty()}"
@@ -108,11 +115,57 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             return "$got, asked $ask got %.2f fps, late frames %d, %s, encoder %s%s; ISO %d, shutter %d us, frame %d us, tone curve mode %d%s".format(
                 Locale.ROOT, live, dropped, file, r.encoderName, if (r.spec.tenBit) " 10-bit" else "", info?.iso ?: 0, (info?.shutterNs ?: 0) / 1000,
                 (info?.frameDurationNs ?: 0) / 1000, info?.tonemapMode ?: -1, problem?.let { "; $it" }.orEmpty(),
-            )
+            ) + "\n    " + more
         } finally {
             onMain { c.ui = saved }
         }
     }
+
+    /** Watches a second of pictures: how bright they are, and whether each one is new. */
+    private fun look(): String {
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Meter>())
+        val saved = c.ui
+        onMain {
+            c.ui = object : Controller.Ui by (saved ?: Quiet) { override fun onMeter(m: Meter) { seen += m } }
+            c.renderer.measureAll = true
+        }
+        Thread.sleep(1000)
+        val detail = c.renderer.detail()
+        onMain { c.renderer.measureAll = false; c.ui = saved }
+        val all = seen.toList()
+        if (all.size < 2) return "no pictures measured"
+        val same = all.zipWithNext().count { (a, b) -> a.fingerprint == b.fingerprint }
+        val m = all.last()
+        val total = m.histogram.sum()
+        fun level(share: Double): Int { var n = 0; for ((i, v) in m.histogram.withIndex()) { n += v; if (n >= total * share) return i * 100 / Meter.BINS }; return 100 }
+        return "same picture twice %d of %d, asked ISO %d, light %.4f, levels %d/%d/%d, detail %.1f".format(
+            Locale.ROOT, same, all.size, c.askedIso, m.light, level(0.05), level(0.5), level(0.95), detail ?: -1.0)
+    }
+
+    /** Moves focus and white balance by hand and reads back what the camera did. */
+    private fun byHand(): String {
+        val m = c.probe.main ?: return "  no main camera\n"
+        val out = StringBuilder()
+        onMain { c.change { it.copy(lensKey = m.key, res = Res.FHD, fps = 30, source = Source.LOG, autoFocus = true, autoWhite = true, slowTo = 0) } }
+        if (!wait(6000) { c.streaming }) return "  the camera didn't start\n"
+        Thread.sleep(2500)
+        fun white() = c.lastInfo.let { i -> "gains ${i?.gains?.joinToString("/") { n(it.toDouble()) }} matrix ${i?.matrix?.joinToString("/") { n(it) }}" }
+        out.append("  focus by itself: at ${n(c.liveDiopters.toDouble())}, detail ${n(c.renderer.detail() ?: -1.0)}\n")
+        out.append("  white by itself: ${c.liveKelvin}K ${white()}\n")
+        if (m.manualFocus) for (d in listOf(0f, 0.5f, 1f, 2f, 4f, 7f, 10f).filter { it <= m.focusReach }) {
+            onMain { c.change { it.copy(autoFocus = false, diopters = d) } }
+            Thread.sleep(900)
+            out.append("  focus asked ${n(d.toDouble())}: at ${n(c.liveDiopters.toDouble())}, detail ${n(c.renderer.detail() ?: -1.0)}\n")
+        }
+        for (k in listOf(3200, 5600, 8000)) {
+            onMain { c.change { it.copy(autoFocus = true, autoWhite = false, kelvin = k) } }
+            Thread.sleep(700)
+            out.append("  white asked ${k}K: ${white()}\n")
+        }
+        return out.toString()
+    }
+
+    private fun n(v: Double) = "%.2f".format(Locale.ROOT, v)
 
     private object Quiet : Controller.Ui {
         override fun onStatus() = Unit

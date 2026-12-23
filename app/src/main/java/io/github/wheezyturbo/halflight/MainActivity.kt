@@ -279,7 +279,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
 
     private fun kelvins() = (20..100).map { it * 100 }
     private fun tints() = (-50..50 step 2).toList()
-    private fun focusSteps(l: Lens?): List<Float> = List(61) { (l?.minFocusDiopters ?: 0f) * (it / 60f).pow(1.7f) }
+    private fun focusSteps(l: Lens?): List<Float> = List(61) { (l?.focusReach ?: 0f) * (it / 60f).pow(1.7f) }
     private fun zooms(l: Lens?): List<Float> {
         val top = minOf(l?.zoomMax ?: 1f, MAX_ZOOM)
         return generateSequence(1f) { (it * 1.05f) }.takeWhile { it <= top * 1.001f }.toList().ifEmpty { listOf(1f) }
@@ -578,8 +578,9 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
                     c.sizesFor(l).map { r -> Choice(r.label, r == s.res, free) { set { it.copy(res = r) } } })
                 val rates = c.ratesFor(l, s.res)
                 choices("Frames a second", "24 looks like film. 60 is for slow motion." + if (rates.any { !it.second }) " This phone doesn't list the ones marked with a star, but may still manage them." else "",
-                    rates.map { (f, listed) -> Choice(if (listed) "$f" else "$f*", f == s.fps, free) { set { it.copy(fps = f, slowTo = if (f <= 30) 0 else it.slowTo) } } })
+                    rates.map { (f, listed) -> Choice(if (listed) "$f" else "$f*", f == s.fps, free) { set { it.copy(fps = f, slowTo = if (f <= 30) 0 else if (f > 60 && it.slowTo == 0) 24 else it.slowTo) } } })
             }
+            if (s.fps > 60) note("At this speed the clip keeps the phone's own picture. Looks, log and hand settings come back at 60 and below.")
             if (s.fps > 30) choices("Play back as", "Slow motion has no sound.", listOf(0, 24, 30).map { v -> Choice(if (v == 0) "Real time" else "Slow, at $v", s.slowTo == v, free) { set { it.copy(slowTo = v) } } })
             choices("File type", "10-bit keeps smoother skies when you change colours later. H.264 opens anywhere.", c.codecs().map { k -> Choice(k.label, k == s.codec, free) { set { it.copy(codec = k) } } })
             val top = c.maxMbps()
@@ -634,7 +635,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
         sheet.open("check", "Phone check") {
             if (check != null) {
                 note(checkLine, Ink.TEXT, 16f)
-                note("Keep the app open and the phone still. The test clips are deleted as it goes.")
+                note("Keep the app open, and the camera pointed at something bright and detailed. The test clips are deleted as it goes.")
                 action("Stop") { check?.cancel() }
             } else if (report != null) {
                 note("Done. Send this back so Halflight can be tuned to your phone. It holds only camera and video facts.", Ink.TEXT, 15f)
@@ -646,7 +647,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
                 action("Run it again") { runCheck() }
                 addView(label(report, 11f, Ink.QUIET).apply { typeface = android.graphics.Typeface.MONOSPACE; setPadding(0, dp(18), 0, 0); setTextIsSelectable(true) })
             } else {
-                note("This takes about two minutes. It records short clips in each mode and measures the real frame rate, detail and colour depth. The clips are deleted straight away.", Ink.TEXT, 15f)
+                note("This takes about three minutes. Point the back camera at something bright with detail, like a bookshelf or a plant by a window, and prop the phone up. It records short clips in each mode and measures the real frame rate, detail and colour depth. The clips are deleted straight away.", Ink.TEXT, 15f)
                 action("Start", primary = true) { runCheck() }
                 action("Only show what the phone lists") { checkReport = DeviceProbe.report(control.probe, BuildConfig.VERSION_NAME); openCheck() }
             }

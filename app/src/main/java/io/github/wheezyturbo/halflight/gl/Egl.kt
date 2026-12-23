@@ -64,6 +64,8 @@ class Egl {
     fun use(s: EGLSurface, tenBit: Boolean = false): Boolean =
         EGL14.eglMakeCurrent(display, s, s, if (tenBit) context10 else context)
     fun rest() { EGL14.eglMakeCurrent(display, tiny, tiny, context) }
+    /** Lets a slow screen skip pictures instead of making the drawing wait. */
+    fun neverWait(s: EGLSurface) { if (use(s)) EGL14.eglSwapInterval(display, 0); rest() }
     fun swap(s: EGLSurface): Boolean = EGL14.eglSwapBuffers(display, s)
     fun time(s: EGLSurface, ns: Long) { EGLExt.eglPresentationTimeANDROID(display, s, ns) }
 

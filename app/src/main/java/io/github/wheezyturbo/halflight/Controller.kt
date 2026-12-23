@@ -20,6 +20,7 @@ import io.github.wheezyturbo.halflight.core.AutoExposure
 import io.github.wheezyturbo.halflight.core.CubeLut
 import io.github.wheezyturbo.halflight.core.Exposure
 import io.github.wheezyturbo.halflight.core.Look
+import io.github.wheezyturbo.halflight.core.SensorColor
 import io.github.wheezyturbo.halflight.core.WhiteBalance
 import io.github.wheezyturbo.halflight.gl.Meter
 import io.github.wheezyturbo.halflight.gl.Renderer
@@ -135,6 +136,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     init {
         power.addThermalStatusListener(context.mainExecutor, heatListener)
         loadCustomLut()
+        main.post { if (!closed) loadAnchors() }
     }
 
     /** Milliseconds since the camera was last opened. */
@@ -168,6 +170,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         io.awaitTermination(6, java.util.concurrent.TimeUnit.SECONDS)
         engine.release()
         renderer.release()
+        saveAnchors()
         // The phone check's own settings are never kept.
         if (privateFolder == null) settings.save(context)
     }
@@ -291,13 +294,16 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             val stream = l.streamFor(size) ?: size
             val surfaces = renderer.openInput(l, source, stream, size)
             pushView()
-            engine.start(SessionSpec(l, source, fps, highSpeed, settings.steadyElectronic, surfaces), shot())
+            session = SessionSpec(l, source, fps, highSpeed, settings.steadyElectronic, surfaces)
+            engine.start(session!!, shot())
         } catch (e: Exception) {
             Log.e(TAG, "open", e)
             fallBack(e.message ?: "That setting didn't work.")
         }
         ui?.onStatus()
     }
+
+    private var session: SessionSpec? = null
 
     /** Tries a simpler way to get a picture before giving up. */
     private fun fallBack(why: String) {
@@ -342,6 +348,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         if (new.source != old.source || new.lensKey != old.lensKey || new.res != old.res) triedSources.clear()
         val reopen = new.lensKey != old.lensKey || new.res != old.res || new.fps != old.fps || new.source != old.source || new.steadyElectronic != old.steadyElectronic
         if (reopen) open() else push()
+        if (old.autoFocus && !new.autoFocus) checkFocusMoves()
         if (new.sound != old.sound || new.micSource != old.micSource || new.micDevice != old.micDevice) startSound()
         sound.gainDb = new.gainDb.toFloat()
         pushView()
@@ -354,7 +361,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     private fun shot(): Shot {
         val s = settings
         val l = lens
-        val white = if (!s.autoWhite && l != null) WhiteBalance.compute(s.kelvin, s.tint, l.sensorColor) else null
+        val white = if (!s.autoWhite && l != null) byHand(l, s) else null
         return Shot(
             manualExposure = !highSpeed,
             iso = if (s.autoIso) autoIsoNow else s.iso.coerceIn(isoRange()),
@@ -366,6 +373,33 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             focusArea = if (s.autoFocus) focusArea else null,
             zoom = s.zoom, torch = torch, steadyLens = s.steadyLens, sharpen = s.sharpen, cleanNoise = s.cleanNoise,
         )
+    }
+
+    /** What auto white balance last chose on each lens that hides its colour measurements. */
+    private val anchors = HashMap<String, WhiteBalance.Anchor>()
+
+    // Kept between runs, for people who leave white balance on a number.
+    private fun saveAnchors() {
+        val e = curveNotes.edit()
+        for ((k, a) in anchors) e.putString("white $k", (a.gains.toList() + a.matrix.toList() + a.kelvin).joinToString(" "))
+        e.apply()
+    }
+
+    private fun loadAnchors() {
+        for ((k, v) in curveNotes.all) if (k.startsWith("white ") && v is String) runCatching {
+            val n = v.split(" ").map { it.toDouble() }
+            anchors[k.removePrefix("white ")] = WhiteBalance.Anchor(FloatArray(4) { n[it].toFloat() }, DoubleArray(9) { n[4 + it] }, n[13].toInt())
+        }
+    }
+
+    /** The ISO the app is asking for, which the camera may not follow. */
+    val askedIso: Int get() = if (settings.autoIso) autoIsoNow else settings.iso
+
+    private fun hidesColour(l: Lens) = l.sensorColor === SensorColor.GENERIC || !l.sensorColor.usable
+
+    private fun byHand(l: Lens, s: Settings): WhiteBalance.Result {
+        val a = if (hidesColour(l)) anchors[l.key] else null
+        return if (a != null) WhiteBalance.from(a, s.kelvin, s.tint) else WhiteBalance.compute(s.kelvin, s.tint, l.sensorColor)
     }
 
     private fun push() { if (streaming) engine.update(shot()) }
@@ -388,6 +422,20 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             (x + r).toInt().coerceAtMost(a.right - 1), (y + r).toInt().coerceAtMost(a.bottom - 1))
         push()
         ui?.onStatus()
+    }
+
+    private val focusStuck = mutableSetOf<String>()
+
+    /** Where the phone never said the lens can be moved by hand, make sure that it did. */
+    private fun checkFocusMoves() {
+        val l = lens ?: return
+        if (!l.focusUnlisted || privateFolder != null) return
+        main.postDelayed({
+            val want = settings.diopters
+            if (lens === l && streaming && !settings.autoFocus && rack == null && kotlin.math.abs(liveDiopters - want) > 0.3f + want * 0.2f && focusStuck.add(l.key)) {
+                say("This lens may be ignoring manual focus. Tap the picture to focus instead.")
+            }
+        }, 1500)
     }
 
     fun followFocus() { focusArea = null; push(); ui?.onStatus() }
@@ -433,7 +481,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val s = settings
         renderer.setView(
             ViewState(
-                lut = if (s.bake || s.showLook) lookLut() else null,
+                lut = if ((s.bake || s.showLook) && !highSpeed) lookLut() else null,
                 peaking = s.peaking, zebra = s.zebra, falseColor = s.falseColor,
                 zoom = punchIn, centerX = punchX, centerY = punchY, turn = turn(), mirror = lens?.front == true,
             ),
@@ -470,22 +518,26 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val s = settings
         val playback = if (s.slowTo in 1 until s.fps) s.slowTo else s.fps
         // Slow motion has no usable sound.
-        val withSound = s.sound && playback == s.fps && Permissions.hasMic(context)
+        val withSound = s.sound && playback == s.fps && !highSpeed && !alwaysDirect && Permissions.hasMic(context)
         val name = "HL_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + "_${s.fps}p" + if (s.bake) "" else "_LOG"
         val turn = turn()
         var problem = "The encoder didn't start."
         // From the best choice down to one every phone can do.
-        for (codec in listOf(s.codec, Codec.HEVC, Codec.AVC).distinct()) {
+        // Above 60 frames only the camera itself can feed the encoder fast enough, and it sends 8 bits.
+        val direct = highSpeed || alwaysDirect
+        slowestReset()
+        for (codec in (if (direct) listOf(Codec.HEVC, Codec.AVC) else listOf(s.codec, Codec.HEVC, Codec.AVC).distinct())) {
             if (codec !in codecs() && codec != Codec.AVC) continue
             val enc = probe.encoder(codec.mime, codec.tenBit, size)
             if (enc == null && codec != Codec.AVC) continue
-            val spec = VideoSpec(codec.mime, enc?.name, size, s.fps, playback, minOf(s.mbps * 1_000_000, enc?.maxBitrate ?: Int.MAX_VALUE), codec.tenBit, s.allIntra)
+            val spec = VideoSpec(codec.mime, enc?.name, size, s.fps, playback, minOf(s.mbps * 1_000_000L * (if (direct) s.fps / playback else 1), (enc?.maxBitrate ?: Int.MAX_VALUE).toLong()).toInt(), codec.tenBit, s.allIntra, direct)
             val writer = ClipWriter(context, name, turn, withSound, privateFolder)
             try {
                 recorder = Recorder(renderer, if (withSound) sound else null, writer, spec, if (s.bake) lookLut() else null, l.realtimeClock) { m ->
                     main.post { broke(codec, m) }
                 }
-                if (codec != s.codec) say("${s.codec.label} didn't start, so this clip is ${codec.label}.")
+                if (direct) feedEncoder(recorder!!.surface)
+                else if (codec != s.codec) say("${s.codec.label} didn't start, so this clip is ${codec.label}.")
                 push()
                 watch()
                 ui?.onStatus()
@@ -499,6 +551,20 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         say(problem)
         return false
     }
+
+    private fun slowestReset() { renderer.slowestMs = 0L; cameraGaps = 0; lastStamp = 0L }
+
+    /** Restarts the camera with the encoder as a second place to write. Null goes back to the screen alone. */
+    private fun feedEncoder(surface: Surface?) {
+        val s = session ?: return
+        engine.pause()
+        engine.start(if (surface == null) s else s.copy(surfaces = s.surfaces + surface), shot())
+    }
+
+    /** Pictures the camera itself skipped in this take, going by its own clock. */
+    @Volatile var cameraGaps = 0
+        private set
+    private var lastStamp = 0L
 
     /** An encoder stopped by itself. If it never wrote anything, the take starts over with the next one. */
     private fun broke(codec: Codec, why: String) {
@@ -526,10 +592,14 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         ui?.onStatus()
         val dropped = r.dropped
         val frames = r.frames
+        val direct = r.spec.direct
         val work = Runnable {
+            // The camera must let go of the encoder before the encoder closes.
+            if (direct) engine.pause()
             val clips = runCatching { r.stop() }.onFailure { Log.e(TAG, "stop", it) }.getOrDefault(emptyList())
             main.post {
                 busy = false
+                if (direct && active) feedEncoder(null)
                 if (startAgain && active) { startRecording(); return@post }
                 if (clips.isEmpty()) say("That clip came out empty, so nothing was saved.")
                 else if (dropped > 0 && dropped * 200 > frames) say("$dropped of $frames frames were late. Try a lower size or frame rate.")
@@ -575,6 +645,8 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             exposureTimes[exposureAt] = info.timestamp
             exposureAt = (exposureAt + 1) % exposures.size
         }
+        if (lastStamp != 0L && info.frameDurationNs > 0 && info.timestamp - lastStamp > info.frameDurationNs * 3 / 2) cameraGaps++
+        lastStamp = info.timestamp
         lastInfo = info
         liveIso = info.iso
         liveShutter = info.shutterNs
@@ -587,14 +659,19 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val l = lens
         if (g != null && l != null && settings.autoWhite && g[1] > 0) {
             // Working this out takes a search, so a few times a second is plenty.
-            if (whiteCount++ % 15 == 0) liveKelvin = WhiteBalance.estimate((g[0] / g[1]).toDouble(), (g[3] / g[1]).toDouble(), l.sensorColor)
+            if (whiteCount++ % 15 == 0) {
+                val k = WhiteBalance.estimate((g[0] / g[1]).toDouble(), (g[3] / g[1]).toDouble(), l.sensorColor)
+                liveKelvin = k
+                val m = info.matrix
+                if (m != null && hidesColour(l)) main.post { if (settings.autoWhite && lens === l) anchors[l.key] = WhiteBalance.Anchor(g.copyOf(), m.copyOf(), k) }
+            }
         }
     }
 
     private fun ignoresCurve() {
         if (source != Source.LOG) return
         lens?.let { curveIgnored += it.key }
-        curveNotes.edit().clear().putStringSet(curveKey, curveIgnored.toSet()).apply()
+        curveNotes.edit().putStringSet(curveKey, curveIgnored.toSet()).apply()
         Log.w(TAG, "the log curve isn't in the picture")
         say("This lens ignores the log curve, so Halflight makes the log picture itself.")
         if (!recording) open()
@@ -622,6 +699,11 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             if (fatal) {
                 if (recording) stopRecording()
                 if (lens?.let { dropLens(it) } != true) say(message)
+            } else if (recorder?.spec?.direct == true) {
+                // The camera wouldn't feed the encoder at this speed. The picture on screen comes back by itself.
+                say("${settings.fps} frames didn't start here. Try 60, played back slowly.")
+                streaming = true
+                stopRecording()
             } else fallBack(message)
             ui?.onStatus()
         }
@@ -673,5 +755,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         var pictureWait = 6000L
         /** Lets tests film a tiny picture on machines with no graphics chip. */
         var testSize: Size? = null
+        /** Lets tests try the slow motion route on a camera that has no slow motion. */
+        var alwaysDirect = false
     }
 }

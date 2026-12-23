@@ -342,7 +342,7 @@ class CameraEngine(context: Context, private val listener: Listener) {
         when {
             d != null && l.manualFocus -> {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
-                b.set(CaptureRequest.LENS_FOCUS_DISTANCE, d.coerceIn(0f, l.minFocusDiopters))
+                b.set(CaptureRequest.LENS_FOCUS_DISTANCE, d.coerceIn(0f, l.focusReach))
             }
             shot.focusArea != null && CameraMetadata.CONTROL_AF_MODE_AUTO in l.afModes -> {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO)

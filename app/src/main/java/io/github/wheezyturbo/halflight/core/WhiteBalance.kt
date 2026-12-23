@@ -58,6 +58,22 @@ object WhiteBalance {
         return Result(gains, m)
     }
 
+    /**
+     * For cameras that keep their colour measurements to themselves. Starts from what the camera's own
+     * auto balance chose for a scene and moves from there, so at that temperature nothing changes.
+     */
+    fun from(anchor: Anchor, kelvin: Int, tint: Int): Result {
+        val here = compute(kelvin, tint, SensorColor.GENERIC).gains
+        val there = compute(anchor.kelvin, 0, SensorColor.GENERIC).gains
+        val g = FloatArray(4) { anchor.gains[it] * here[it] / there[it] }
+        val low = g.min().coerceAtLeast(0.01f)
+        for (i in g.indices) g[i] = g[i] / low
+        return Result(g, anchor.matrix)
+    }
+
+    /** What auto balance did: its gains, its colour matrix, and the temperature those gains suggest. */
+    class Anchor(val gains: FloatArray, val matrix: DoubleArray, val kelvin: Int)
+
     /** The colour temperature the camera's own auto balance has landed on, from its gains. */
     fun estimate(redOverGreen: Double, blueOverGreen: Double, sensor: SensorColor): Int {
         val want = redOverGreen / blueOverGreen
