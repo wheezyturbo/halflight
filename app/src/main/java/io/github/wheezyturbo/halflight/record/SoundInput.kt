@@ -37,6 +37,8 @@ class SoundInput(
     private class Take(val writer: ClipWriter, val boot: Boolean) {
         /** Sensor time of the first picture. Sound before it is thrown away. */
         @Volatile var zeroNs = 0L
+        /** When the microphone's first sample was heard, on the camera's clock. */
+        var originNs = 0L
         @Volatile var end = false
         val done = java.util.concurrent.CountDownLatch(1)
         var codec: MediaCodec? = null
@@ -94,8 +96,11 @@ class SoundInput(
         take = null
     }
 
-    /** A moment of sound and when its first sample was heard, on both clocks a camera may use. */
-    private class Piece(val data: ShortArray, val count: Int, val monoNs: Long, val bootNs: Long)
+    /**
+     * A moment of sound. [start] counts samples since the microphone opened, and [originNs] is when
+     * sample 0 was heard, judged from this piece alone.
+     */
+    private class Piece(val data: ShortArray, val count: Int, val start: Long, val originNs: Long)
 
     // The camera's first frame is already a little old when it arrives here. Keeping the last few
     // seconds means its sound is still around, so a clip's sound starts with its picture.
@@ -122,14 +127,20 @@ class SoundInput(
                 val mono = if (rec.getTimestamp(stamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS)
                     stamp.nanoTime + (read - frames - stamp.framePosition) * 1_000_000_000L / RATE
                 else System.nanoTime() - frames * 1_000_000_000L / RATE
-                val piece = Piece(chunk.copyOf(), n, mono, mono + android.os.SystemClock.elapsedRealtimeNanos() - System.nanoTime())
+                val piece = Piece(chunk.copyOf(), n, read - frames, mono - (read - frames) * 1_000_000_000L / RATE)
                 recent.addLast(piece)
                 while (recent.size > KEEP) recent.removeFirst()
                 val t = take ?: continue
                 if (t.done.count == 0L) continue
                 try {
                     if (t.samples >= 0) encode(t, piece)
-                    else if (t.zeroNs != 0L) for (p in recent) encode(t, p)
+                    else if (t.zeroNs != 0L) {
+                        // The clock reading wobbles from piece to piece, but the samples never do. So line
+                        // the take up by the middle reading of the last few seconds, and then only count.
+                        t.originNs = recent.map { it.originNs }.sorted()[recent.size / 2] +
+                            if (t.boot) android.os.SystemClock.elapsedRealtimeNanos() - System.nanoTime() else 0L
+                        for (p in recent) encode(t, p)
+                    }
                     if (t.end) finish(t)
                 } catch (e: Exception) {
                     Log.e(TAG, "sound encoder", e)
@@ -177,11 +188,10 @@ class SoundInput(
     private fun encode(t: Take, p: Piece) {
         val a = p.data
         val n = p.count
-        val atNs = if (t.boot) p.bootNs else p.monoNs
         val c = t.codec ?: newCodec().also { t.codec = it }
         var from = 0
         if (t.samples < 0) {
-            val early = t.zeroNs - atNs
+            val early = t.zeroNs - (t.originNs + p.start * 1_000_000_000L / RATE)
             val skip = if (early > 0) (early * RATE / 1_000_000_000L).toInt() else 0
             if (skip * channels >= n) return
             from = skip * channels
@@ -189,7 +199,7 @@ class SoundInput(
             t.offsetUs = if (early < 0) -early / 1000 else 0
             // Useful when a clip's sound starts late: how old the first picture was, and how far back the sound reached.
             val now = if (t.boot) android.os.SystemClock.elapsedRealtimeNanos() else System.nanoTime()
-            val reach = recent.first().let { if (t.boot) it.bootNs else it.monoNs }
+            val reach = t.originNs + recent.first().start * 1_000_000_000L / RATE
             missedMs = t.offsetUs / 1000
             Log.i(TAG, "first picture ${(now - t.zeroNs) / 1_000_000} ms old, sound kept for ${(now - reach) / 1_000_000} ms, gap $missedMs ms")
         }

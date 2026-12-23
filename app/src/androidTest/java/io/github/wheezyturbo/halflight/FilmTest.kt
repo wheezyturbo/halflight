@@ -145,7 +145,9 @@ class FilmTest {
     @Test fun aFlatLogClipInH265() {
         if (Codec.HEVC !in c.codecs()) return
         open { it.copy(bake = false, codec = Codec.HEVC) }
-        Thread.sleep(1500)
+        // The virtual phone says it uses the log curve but doesn't, and the app should notice.
+        Thread.sleep(8000)
+        Tools.until(20_000, "a picture, $said") { c.streaming }
         val m = meter!!
         val f = film(2500)
         check(f, "clip-log", 1280, 720, 24, true)
@@ -205,7 +207,9 @@ class FilmTest {
             ?: run { Tools.note("sensor-direct", "this phone has no raw picture big enough"); return }
         main { c.change { it.copy(source = Source.RAW, res = r, lensKey = l.key, codec = Codec.AVC, mbps = 12, fps = 24) }; c.resume(0) }
         Tools.until(12_000, "the camera, $said") { c.streaming }
-        Tools.until(90_000, "light readings, $said, live ${c.measuredFps}") { meter != null }
+        Thread.sleep(15_000)
+        if (meter == null) android.util.Log.w("HalflightTest", "raw after 15 s, drawing at ${c.renderer.where()}")
+        Tools.until(60_000, "light readings, $said, live ${c.measuredFps}, drawing at ${c.renderer.where()}") { meter != null }
         val m = meter!!
         Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps}")
         assertEquals("said $said", Source.RAW, c.source)

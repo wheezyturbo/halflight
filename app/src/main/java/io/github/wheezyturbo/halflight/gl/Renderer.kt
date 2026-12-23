@@ -143,9 +143,15 @@ class Renderer(private val listener: Listener) {
         var out: Result<T>? = null
         val done = CountDownLatch(1)
         handler.post { out = runCatching(block); done.countDown() }
-        check(done.await(8, TimeUnit.SECONDS)) { "Drawing is stuck" }
+        if (!done.await(8, TimeUnit.SECONDS)) {
+            Log.w(TAG, "drawing is stuck at " + where())
+            error("Drawing is stuck")
+        }
         return out!!.getOrThrow()
     }
+
+    /** What the drawing thread is doing right now, for the log. */
+    fun where(): String = thread.stackTrace.take(12).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
 
     /** Sets up for a camera picture and returns the surfaces the camera should write to. */
     fun openInput(lens: Lens, source: Source, stream: Size, out: Size): List<Surface> = onGl {

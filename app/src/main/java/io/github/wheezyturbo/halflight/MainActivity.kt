@@ -693,7 +693,8 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
     }
 
     private fun finishIntro(bake: Boolean) {
-        control.change { it.copy(introDone = true, bake = bake) }
+        // Social apps and older players handle 8-bit files best. 10 bits help when colouring later.
+        control.change { it.copy(introDone = true, bake = bake, codec = if (bake) Codec.HEVC else Codec.HEVC10) }
         intro?.let { root.removeView(it) }
         intro = null
         begin()

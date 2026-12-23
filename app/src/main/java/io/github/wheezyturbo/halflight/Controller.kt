@@ -118,6 +118,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     private val lookLuts = HashMap<String, CubeLut>()
     private var triedSources = mutableSetOf<Source>()
     private var openedAt = 0L
+    private var exposedFor = ""
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val heatListener = PowerManager.OnThermalStatusChangedListener { s ->
@@ -272,7 +273,8 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         if (settings.codec !in codecs()) codecs().firstOrNull()?.let { settings = settings.copy(codec = it) }
         auto.reset()
         exposures.fill(0)
-        autoShutterNow = settings.shutterNs
+        // Carry the exposure over on the same lens, so changing a setting outdoors doesn't flash white.
+        autoShutterNow = if (l.key == exposedFor) minOf(autoShutterNow, settings.shutterNs) else settings.shutterNs
         openedAt = android.os.SystemClock.elapsedRealtime()
         try {
             engine.pause()
@@ -548,7 +550,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val opened = openedAt
         main.postDelayed({
             if (active && streaming && openedAt == opened && lastPictureAt < opened) {
-                Log.w(TAG, "no picture after $pictureWait ms from ${source.label}")
+                Log.w(TAG, "no picture after $pictureWait ms from ${source.label}, drawing at ${renderer.where()}")
                 streaming = false
                 fallBack("The camera opened but sent no picture. Close other camera apps and try again.")
                 ui?.onStatus()
@@ -569,11 +571,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         liveDiopters = info.diopters
         focusState = if (info.focused) 2 else if (info.focusing) 1 else 0
         if (source == Source.LOG && info.tonemapMode > 0) {
-            if (++curveMisses == 20) main.post {
-                lens?.let { curveIgnored += it.key }
-                say("This lens ignores the log curve, so Halflight makes the log picture itself.")
-                if (!recording) open()
-            }
+            if (++curveMisses == 20) main.post { ignoresCurve() }
         } else curveMisses = 0
         val g = info.gains
         val l = lens
@@ -581,6 +579,27 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             // Working this out takes a search, so a few times a second is plenty.
             if (whiteCount++ % 15 == 0) liveKelvin = WhiteBalance.estimate((g[0] / g[1]).toDouble(), (g[3] / g[1]).toDouble(), l.sensorColor)
         }
+    }
+
+    private fun ignoresCurve() {
+        if (source != Source.LOG) return
+        lens?.let { curveIgnored += it.key }
+        Log.w(TAG, "the log curve isn't in the picture")
+        say("This lens ignores the log curve, so Halflight makes the log picture itself.")
+        if (!recording) open()
+    }
+
+    private var tooDark = 0
+
+    /**
+     * Some cameras say they used the curve and didn't. The curve lifts black to 0.09, so a picture
+     * with darker parts than half of that can't have been through it.
+     */
+    private fun checkCurve(m: Meter) {
+        if (source != Source.LOG || recording || lens?.logInCamera != true) { tooDark = 0; return }
+        val deep = m.histogram.take(Meter.BINS / 22).sum()
+        tooDark = if (deep * 100 > m.histogram.sum()) tooDark + 1 else 0
+        if (tooDark == 5) { tooDark = 0; ignoresCurve() }
     }
 
     private var whiteCount = 0
@@ -606,6 +625,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         }
         main.post {
             lastPictureAt = android.os.SystemClock.elapsedRealtime()
+            checkCurve(m)
             if (settings.autoIso && streaming && !highSpeed && e > 0) expose(m, e)
             ui?.onMeter(m)
         }
@@ -621,6 +641,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         val next = auto.next(m.light, m.clipped, frameExposure.toDouble(), s.evThirds / 3.0, s.shutterNs,
             AutoExposure.Limits(range.first, top, l.shutterMin, s.fastShutter), if (fresh) 0.6 else if (recording) 0.10 else 0.18)
         overBy = next.overBy
+        exposedFor = l.key
         if (next.iso != autoIsoNow || next.shutter != autoShutterNow) {
             autoIsoNow = next.iso
             autoShutterNow = next.shutter
