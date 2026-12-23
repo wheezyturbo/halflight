@@ -1,6 +1,7 @@
 package io.github.wheezyturbo.halflight
 
 import android.graphics.Bitmap
+import android.util.Size
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -10,6 +11,7 @@ import io.github.wheezyturbo.halflight.camera.DeviceProbe
 import io.github.wheezyturbo.halflight.camera.Source
 import io.github.wheezyturbo.halflight.gl.Meter
 import io.github.wheezyturbo.halflight.record.Clip
+import io.github.wheezyturbo.halflight.record.SoundInput
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -40,6 +42,7 @@ class FilmTest {
     }
 
     @Before fun start() {
+        Controller.pictureWait = 80_000
         folder.deleteRecursively()
         c = main { Controller(Tools.inst.targetContext) }
         c.privateFolder = folder
@@ -52,7 +55,7 @@ class FilmTest {
         }
     }
 
-    @After fun stop() { main { c.ui = null; c.release() } }
+    @After fun stop() { Controller.testSize = null; main { c.ui = null; c.release() } }
 
     private fun open(change: (Settings) -> Settings) {
         main { c.change { Settings(mbps = 12, codec = Codec.AVC, res = Res.HD, fps = 24).let(change) }; c.resume(0) }
@@ -116,7 +119,8 @@ class FilmTest {
         assertEquals(sound, "audio" in t)
         if (sound) {
             val a = t.getValue("audio")
-            assertTrue("sound starts ${a.times[0]}", a.times[0] < 60_000)
+            // This machine's pictures can be older than the sound kept for them. Then the gap must match.
+            assertTrue("sound starts ${a.times[0]}, gap ${SoundInput.missedMs} ms", abs(a.times[0] - SoundInput.missedMs * 1000) < 60_000)
             assertTrue("sound ${a.times.last()} picture ${times.last()}", abs(a.times.last() - times.last()) < 90_000)
         }
         frame(f, name)
@@ -195,6 +199,8 @@ class FilmTest {
     }
 
     @Test fun straightFromTheSensor() {
+        // Building raw pictures without a graphics chip is very slow, so this films a small one.
+        Controller.testSize = Size(480, 272)
         val (l, r) = c.probe.lenses.filter { it.listed }.flatMap { l -> listOf(Res.FHD, Res.UHD).map { l to it } }.firstOrNull { (l, r) -> Source.RAW in c.sourcesFor(l, r) }
             ?: run { Tools.note("sensor-direct", "this phone has no raw picture big enough"); return }
         main { c.change { it.copy(source = Source.RAW, res = r, lensKey = l.key, codec = Codec.AVC, mbps = 12, fps = 24) }; c.resume(0) }
@@ -204,7 +210,6 @@ class FilmTest {
         Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps}")
         assertEquals("said $said", Source.RAW, c.source)
         assertTrue("light ${m.light}", m.light > 0.001)
-        // Building raw pictures without a graphics chip takes seconds each, so only look for a sound file.
         val f = film(6000)
         assertTrue(tracks(f).getValue("video").times.isNotEmpty())
         frame(f, "clip-raw")

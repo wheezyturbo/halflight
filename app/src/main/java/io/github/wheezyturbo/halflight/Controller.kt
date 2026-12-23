@@ -255,7 +255,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         streaming = false
         lens = l
         val res = settings.res.takeIf { outSize(l, it) != null } ?: sizesFor(l).firstOrNull { it == Res.FHD } ?: sizesFor(l).firstOrNull() ?: Res.HD
-        size = outSize(l, res) ?: Size(1280, 720)
+        size = testSize ?: outSize(l, res) ?: Size(1280, 720)
         val rates = ratesFor(l, res).map { it.first }
         val fps = if (settings.fps in rates) settings.fps else rates.filter { it <= settings.fps }.maxOrNull() ?: 30
         highSpeed = fps > 60
@@ -531,7 +531,30 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
 
     // Reports from the camera and the renderer, on their own threads
 
-    override fun onStreaming() { main.post { streaming = true; lens?.let { worked += it.key }; push(); ui?.onStatus() } }
+    override fun onStreaming() {
+        main.post {
+            streaming = true
+            lens?.let { worked += it.key }
+            push()
+            watchForPicture()
+            ui?.onStatus()
+        }
+    }
+
+    private var lastPictureAt = 0L
+
+    /** Some phones accept a mode and then send nothing, so a silent mode counts as one that failed. */
+    private fun watchForPicture() {
+        val opened = openedAt
+        main.postDelayed({
+            if (active && streaming && openedAt == opened && lastPictureAt < opened) {
+                Log.w(TAG, "no picture after $pictureWait ms from ${source.label}")
+                streaming = false
+                fallBack("The camera opened but sent no picture. Close other camera apps and try again.")
+                ui?.onStatus()
+            }
+        }, pictureWait)
+    }
 
     override fun onFrameInfo(info: FrameInfo) {
         renderer.onFrameInfo(info)
@@ -582,6 +605,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             else exposures[(exposureAt - 4 + exposures.size) % exposures.size]
         }
         main.post {
+            lastPictureAt = android.os.SystemClock.elapsedRealtime()
             if (settings.autoIso && streaming && !highSpeed && e > 0) expose(m, e)
             ui?.onMeter(m)
         }
@@ -613,5 +637,9 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         private const val TAG = "Halflight"
         const val CUSTOM = "custom"
         private const val RESERVE = 400_000_000L
+        /** Long enough for a phone, and stretched by tests on machines with no graphics chip. */
+        var pictureWait = 6000L
+        /** Lets tests film a tiny picture on machines with no graphics chip. */
+        var testSize: Size? = null
     }
 }

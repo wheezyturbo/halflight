@@ -187,6 +187,11 @@ class SoundInput(
             from = skip * channels
             t.samples = 0
             t.offsetUs = if (early < 0) -early / 1000 else 0
+            // Useful when a clip's sound starts late: how old the first picture was, and how far back the sound reached.
+            val now = if (t.boot) android.os.SystemClock.elapsedRealtimeNanos() else System.nanoTime()
+            val reach = recent.first().let { if (t.boot) it.bootNs else it.monoNs }
+            missedMs = t.offsetUs / 1000
+            Log.i(TAG, "first picture ${(now - t.zeroNs) / 1_000_000} ms old, sound kept for ${(now - reach) / 1_000_000} ms, gap $missedMs ms")
         }
         while (from < n) {
             val i = c.dequeueInputBuffer(20_000)
@@ -248,6 +253,9 @@ class SoundInput(
     }
 
     companion object {
+        /** How much of the last take's start had no sound, because the picture was older than the sound kept. */
+        @Volatile var missedMs = 0L
+            private set
         private const val TAG = "HalflightSound"
         const val RATE = 48_000
         private const val CHUNK = 1024

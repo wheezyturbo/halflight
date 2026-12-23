@@ -284,8 +284,10 @@ class Renderer(private val listener: Listener) {
         try {
             egl.rest()
             val ts = image.timestamp
+            val from = System.nanoTime()
             val tex = image.use { i -> (raw ?: return).develop(i) }
             draw(ts, tex, GLES30.GL_TEXTURE_2D)
+            if (frames <= 4) Log.i(TAG, "raw picture $frames took ${(System.nanoTime() - from) / 1_000_000} ms")
         } catch (e: Exception) { broken(e) }
     }
 
@@ -355,7 +357,7 @@ class Renderer(private val listener: Listener) {
             egl.rest()
         }
 
-        if (frames % 3 == 0L) meter(ts, tex, target)
+        if (frames % 3 == 0L || frames < 3) meter(ts, tex, target)
 
         // At 60 frames and up the screen gets at most 60, which is all it needs.
         val now = System.nanoTime()

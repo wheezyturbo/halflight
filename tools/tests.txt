@@ -1,6 +1,6 @@
-// Tests for the virtual phone, one a line, or the word all.
-FilmTest#straightFromTheSensor
-FilmTest#aFlatLogClipInH265
-FilmTest#aReadyToPostClip
-ScreenTest#sideways
-ScreenTest#phoneCheckRunsToTheEnd
+// Tests for the virtual phones. Each line is one phone, and they all run at the same time.
+PictureTest FilmTest#straightFromTheSensor FilmTest#report
+FilmTest#aReadyToPostClip FilmTest#aFlatLogClipInH265 FilmTest#autoExposureHoldsTheShutter FilmTest#settingsByHandReachTheCamera FilmTest#theGalleryGetsTheClip
+FilmTest#openGateAndFullSize FilmTest#slowMotionStretchesTime FilmTest#everyLensOpens FilmTest#leavingInTheMiddleOfATakeKeepsTheClip FilmTest#startAndStopManyTimes
+ScreenTest#sideways ScreenTest#otherSide
+ScreenTest#upright ScreenTest#phoneCheckRunsToTheEnd release

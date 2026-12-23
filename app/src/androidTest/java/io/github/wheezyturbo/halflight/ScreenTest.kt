@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 class ScreenTest {
     @get:Rule val allow: GrantPermissionRule = GrantPermissionRule.grant(*Permissions.all)
 
-    @Before fun fresh() { Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().putString("res", "HD").commit() }
+    @Before fun fresh() { Controller.pictureWait = 80_000; Tools.inst.targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().putString("res", "HD").commit() }
 
     private fun all(v: View): Sequence<View> = sequence { yield(v); if (v is ViewGroup) for (i in 0 until v.childCount) yieldAll(all(v.getChildAt(i))) }
 

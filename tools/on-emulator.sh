@@ -14,12 +14,11 @@ adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT
 result=0
-# "all" takes over half an hour here, so a run can name just the tests it needs in tools/tests.txt.
-TESTS=$(grep -v '^//' tools/tests.txt)
-[ "$TESTS" = all ] && TESTS="PictureTest FilmTest ScreenTest#sideways ScreenTest#otherSide ScreenTest#upright ScreenTest#phoneCheckRunsToTheEnd"
+# The tests come from one line of tools/tests.txt. The word release opens and films with the finished app.
+TESTS=${1:-$(grep -v "^//" tools/tests.txt)}
 : > phone-log.txt
 mkdir -p pictures
-for t in $TESTS; do
+for t in ${TESTS//release/}; do
   log="test-${t/\#/-}-log.txt"
   echo "== $t"
   # Tilt the virtual phone the way each test expects.
@@ -32,6 +31,9 @@ for t in $TESTS; do
   adb pull $OUT/. pictures/ | tail -1
   adb shell am force-stop $P
 done
+
+grep -hE "FATAL EXCEPTION|ANR in $P" phone-log.txt && result=1
+case $TESTS in *release*) ;; *) exit $result;; esac
 
 adb emu sensor set acceleration 0:9.81:0
 adb logcat -c
@@ -52,5 +54,5 @@ adb exec-out screencap -p > release-4.png
 adb shell ls -l /sdcard/DCIM/Halflight | tee release-clips-log.txt
 adb shell pidof $P > /dev/null || { echo "The release app closed itself"; result=1; }
 adb logcat -d > release-log.txt
-grep -hE "FATAL EXCEPTION|ANR in $P" phone-log.txt release-log.txt && result=1
+grep -hE "FATAL EXCEPTION|ANR in $P" release-log.txt && result=1
 exit $result
