@@ -41,7 +41,13 @@ class Sheet(context: Context, private val onClosed: () -> Unit) : FrameLayout(co
         setOnClickListener { close() }
     }
 
+    private var shaped = ""
+
     fun shape(wide: Boolean, inset: Int) {
+        // Runs inside layout, so it must not ask for another layout when nothing changed.
+        val now = "$wide $inset ${resources.displayMetrics.widthPixels} ${resources.displayMetrics.heightPixels}"
+        if (now == shaped) return
+        shaped = now
         this.wide = wide
         val r = dp(22f)
         panel.background = rounded(Ink.PANEL, r).apply {

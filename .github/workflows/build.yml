@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -54,3 +54,19 @@ jobs:
             app/build/outputs/androidTest-results/
             phone-log.txt
             release-*.png
+
+      # Keeps the newest APK and test pictures on a branch of their own, replaced each time.
+      - name: Save the results to the build-output branch
+        if: always()
+        run: |
+          out=$(mktemp -d)
+          cp app/build/outputs/apk/release/*.apk "$out/halflight.apk" || true
+          cp -r app/build/outputs/connected_android_test_additional_output "$out/pictures" || true
+          mkdir -p "$out/reports"
+          find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} "$out/reports/" \; || true
+          cp phone-log.txt release-*.png "$out/reports/" || true
+          cd "$out"
+          git init -q -b build-output
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Build ${{ github.run_number }} of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-output

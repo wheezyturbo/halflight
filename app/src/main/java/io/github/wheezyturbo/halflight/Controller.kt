@@ -201,8 +201,12 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         return list
     }
 
+    /** Cameras that list a tone curve but were caught not using it. */
+    private val curveIgnored = mutableSetOf<String>()
+    private var curveMisses = 0
+
     fun sourcesFor(l: Lens, r: Res = settings.res): List<Source> = buildList {
-        add(if (l.logInCamera) Source.LOG else Source.PLAIN)
+        add(if (l.logInCamera && l.key !in curveIgnored) Source.LOG else Source.PLAIN)
         if (l.hlg10) add(Source.HLG10)
         val out = outSize(l, r)
         if (out != null && r != Res.GATE && r != Res.HD && l.physicalId == null && l.rawFor(out) != null && l.manualSensor) add(Source.RAW)
@@ -505,6 +509,13 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         liveShutter = info.shutterNs
         liveDiopters = info.diopters
         focusState = if (info.focused) 2 else if (info.focusing) 1 else 0
+        if (source == Source.LOG && info.tonemapMode > 0) {
+            if (++curveMisses == 20) main.post {
+                lens?.let { curveIgnored += it.key }
+                say("This lens ignores the log curve, so Halflight makes the log picture itself.")
+                if (!recording) open()
+            }
+        } else curveMisses = 0
         val g = info.gains
         val l = lens
         if (g != null && l != null && settings.autoWhite && g[1] > 0) {
