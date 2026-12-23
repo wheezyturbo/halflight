@@ -151,6 +151,13 @@ class Renderer(private val listener: Listener) {
         outSize = out
         val gen = generation
         rateFrom = 0
+        val made = makeInput(lens, source, stream, out, gen)
+        program("preview")
+        program("meter")
+        made
+    }
+
+    private fun makeInput(lens: Lens, source: Source, stream: Size, out: Size, gen: Int): List<Surface> =
         if (source == Source.RAW) {
             val rs = checkNotNull(lens.rawFor(out)) { "This lens gives no raw picture" }
             input = Shaders.Input.TEXTURE_LOG
@@ -181,7 +188,6 @@ class Renderer(private val listener: Listener) {
             inputSurface = Surface(texture)
             listOf(inputSurface!!)
         }
-    }
 
     private fun hasYuvTarget() = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty().contains("GL_EXT_YUV_target")
 
@@ -213,6 +219,10 @@ class Renderer(private val listener: Listener) {
 
     fun startFile(surface: Surface, size: Size, tenBit: Boolean, lut: CubeLut?, sink: FrameSink) = onGl {
         stopFile()
+        // Everything slow happens before the first frame counts, so a take starts without a stumble.
+        egl.rest()
+        program("record")
+        lut?.let { lutTexture(it) }
         file = egl.window(surface, tenBit)
         // Fail here, before recording is announced, if this pairing doesn't work on the phone.
         val ok = egl.use(file!!, tenBit)

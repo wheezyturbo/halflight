@@ -269,6 +269,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             settings = settings.copy(res = res, fps = fps, lensKey = l.key)
         }
         if (settings.naturalShutter) settings = settings.copy(shutterNs = Exposure.naturalShutter(fps, settings.mainsHz))
+        if (settings.codec !in codecs()) codecs().firstOrNull()?.let { settings = settings.copy(codec = it) }
         auto.reset()
         exposures.fill(0)
         autoShutterNow = settings.shutterNs
@@ -465,6 +466,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         for (codec in listOf(s.codec, Codec.HEVC, Codec.AVC).distinct()) {
             if (codec !in codecs() && codec != Codec.AVC) continue
             val enc = probe.encoder(codec.mime, codec.tenBit, size)
+            if (enc == null && codec != Codec.AVC) continue
             val spec = VideoSpec(codec.mime, enc?.name, size, s.fps, playback, minOf(s.mbps * 1_000_000, enc?.maxBitrate ?: Int.MAX_VALUE), codec.tenBit, s.allIntra)
             val writer = ClipWriter(context, name, turn, withSound, privateFolder)
             try {

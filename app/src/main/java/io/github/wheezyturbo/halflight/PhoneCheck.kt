@@ -91,6 +91,9 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             onMain { started = c.startRecording() }
             if (!started) return "$got, recording didn't start. ${problem.orEmpty()}"
             Thread.sleep(3000)
+            // An encoder that gives up is swapped for the next one, which takes a moment.
+            if (!wait(4000) { c.recorder != null }) return "$got, recording stopped by itself. ${problem.orEmpty()}"
+            if ((c.recorder?.frames ?: 0) < c.settings.fps) Thread.sleep(2500)
             val r = c.recorder ?: return "$got, recording stopped by itself. ${problem.orEmpty()}"
             val info = c.lastInfo
             val ask = c.settings.fps

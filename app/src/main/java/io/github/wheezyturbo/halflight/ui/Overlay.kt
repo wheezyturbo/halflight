@@ -156,7 +156,7 @@ class Overlay(context: Context) : View(context) {
         if (warning.isNotEmpty()) {
             small.textAlign = Paint.Align.CENTER
             small.color = Ink.EMBER
-            c.drawText(warning, w / 2, y + dp(if (narrow) 42f else 20f), small)
+            c.drawText(warning, w / 2, if (narrow && scope != Scope.OFF) scopeBox(w).bottom + dp(20f) else y + dp(if (narrow) 42f else 20f), small)
             small.color = Ink.TEXT
         }
     }
@@ -224,7 +224,9 @@ class Overlay(context: Context) : View(context) {
         val items = listOf(0xFF6B339E.toInt() to "No detail", 0xFF335CCC.toInt() to "Dark", 0xFF4DBD6B.toInt() to "Middle grey",
             0xFFF299AD.toInt() to "Light skin", 0xFFF5C738.toInt() to "Nearly full", 0xFFED292E.toInt() to "Blown out")
         small.textAlign = Paint.Align.LEFT
-        var y = topPad + dp(if (w < dp(560f)) 72f else 54f)
+        var y = topPad + dp(if (w < dp(560f)) 78f else 54f)
+        fill.color = 0xB30C0D12.toInt()
+        c.drawRoundRect(leftPad + dp(56f), y - dp(17f), leftPad + dp(162f), y + dp(17f) * (items.size - 1) + dp(10f), dp(8f), dp(8f), fill)
         for ((col, name) in items) {
             fill.color = col
             c.drawRoundRect(leftPad + dp(64f), y - dp(9f), leftPad + dp(76f), y + dp(2f), dp(3f), dp(3f), fill)

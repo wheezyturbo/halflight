@@ -25,8 +25,7 @@ object Tools {
     }
 
     fun shot(name: String) {
-        inst.waitForIdleSync()
-        Thread.sleep(400)
+        Thread.sleep(700)
         val b = inst.uiAutomation.takeScreenshot() ?: return
         picture(name, b)
     }

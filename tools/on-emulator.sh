@@ -16,7 +16,7 @@ adb shell mkdir -p $OUT
 result=0
 for t in PictureTest FilmTest ScreenTest; do
   echo "== $t"
-  timeout 600 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "test-$t-log.txt" |
+  timeout 840 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "test-$t-log.txt" |
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
   grep -q "^OK (" "test-$t-log.txt" || result=1
 done

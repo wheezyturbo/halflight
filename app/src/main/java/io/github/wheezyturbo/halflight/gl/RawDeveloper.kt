@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 /** Turns raw sensor frames into HalfLog pictures on the graphics chip. */
 class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: Size) {
     private val packed = raw.format == Lens.FORMAT_RAW10
-    private val half = out.width <= 1920
+    private val half = Lens.joinsPixels(raw, out)
     private val program = Program(FULL_SCREEN, Shaders.develop(packed, half))
     private val width = out.width
     private val height = out.height

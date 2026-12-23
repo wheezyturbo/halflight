@@ -91,9 +91,8 @@ class Lens(
     }
 
     fun rawFor(out: Size): RawSize? {
-        val need = if (out.width > 1920) 3840 to 2160 else out.width * 2 to out.height * 2
-        return rawSizes.filter { it.size.width >= need.first && it.size.height >= need.second && it.size.width <= 4400 }
-            .minWithOrNull(compareBy<RawSize>({ it.stall > 0 }, { it.minDuration }, { it.format != FORMAT_RAW16 }))
+        return rawSizes.filter { it.size.width >= out.width && it.size.height >= out.height && it.size.width <= 4400 }
+            .minWithOrNull(compareBy<RawSize>({ !joinsPixels(it, out) && out.width <= 1920 }, { it.stall > 0 }, { it.minDuration }, { it.format != FORMAT_RAW16 }))
     }
 
     fun highSpeedFor(out: Size, fps: Int): Boolean = highSpeed.any { it.size == out && it.fps >= fps }
@@ -116,6 +115,9 @@ class Lens(
     }
 
     companion object {
+        /** True when each output pixel can be made from its own two by two block of sensor pixels. */
+        fun joinsPixels(r: RawSize, out: Size) = r.size.width >= out.width * 2 && r.size.height >= out.height * 2
+
         const val TONEMAP_CURVE = 0
         const val AF_OFF = 0
         const val CAP_MANUAL_SENSOR = 1
