@@ -97,8 +97,8 @@ class SoundInput(
     /** A moment of sound and when its first sample was heard, on both clocks a camera may use. */
     private class Piece(val data: ShortArray, val count: Int, val monoNs: Long, val bootNs: Long)
 
-    // The camera's first frame is already a little old when it arrives here. Keeping the last second
-    // and a half means its sound is still around, so a clip's sound starts with its picture.
+    // The camera's first frame is already a little old when it arrives here. Keeping the last few
+    // seconds means its sound is still around, so a clip's sound starts with its picture.
     private val recent = ArrayDeque<Piece>()
 
     private fun loop(rec: AudioRecord) {
@@ -251,7 +251,7 @@ class SoundInput(
         private const val TAG = "HalflightSound"
         const val RATE = 48_000
         private const val CHUNK = 1024
-        private const val KEEP = RATE * 3 / 2 / CHUNK
+        private const val KEEP = RATE * 4 / CHUNK
 
         fun inputs(context: Context): List<AudioDeviceInfo> = context.getSystemService(AudioManager::class.java)
             .getDevices(AudioManager.GET_DEVICES_INPUTS).filter {

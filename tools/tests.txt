@@ -1,0 +1,6 @@
+// Tests for the virtual phone, one a line, or the word all.
+FilmTest#straightFromTheSensor
+FilmTest#aFlatLogClipInH265
+FilmTest#aReadyToPostClip
+ScreenTest#sideways
+ScreenTest#phoneCheckRunsToTheEnd

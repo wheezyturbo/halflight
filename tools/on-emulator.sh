@@ -14,18 +14,24 @@ adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT
 result=0
-for t in PictureTest FilmTest "ScreenTest#sideways" "ScreenTest#otherSide" "ScreenTest#upright" "ScreenTest#phoneCheckRunsToTheEnd"; do
+# "all" takes over half an hour here, so a run can name just the tests it needs in tools/tests.txt.
+TESTS=$(grep -v '^//' tools/tests.txt)
+[ "$TESTS" = all ] && TESTS="PictureTest FilmTest ScreenTest#sideways ScreenTest#otherSide ScreenTest#upright ScreenTest#phoneCheckRunsToTheEnd"
+: > phone-log.txt
+mkdir -p pictures
+for t in $TESTS; do
   log="test-${t/\#/-}-log.txt"
   echo "== $t"
   # Tilt the virtual phone the way each test expects.
   case $t in *sideways) tilt=9.81:0:0;; *otherSide) tilt=-9.81:0:0;; *) tilt=0:9.81:0;; esac
   adb emu sensor set acceleration $tilt; sleep 2
-  timeout 840 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
+  timeout 600 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
-  grep -q "^OK (" "$log" || result=1
+  grep -q "^OK (" "$log" || { result=1; adb exec-out screencap -p > "pictures/end-of-${t/\#/-}.png"; }
+  adb logcat -d >> phone-log.txt; adb logcat -c
+  adb pull $OUT/. pictures/ | tail -1
+  adb shell am force-stop $P
 done
-adb logcat -d > phone-log.txt
-mkdir -p pictures; adb pull $OUT/. pictures/ | tail -1
 
 adb emu sensor set acceleration 0:9.81:0
 adb logcat -c

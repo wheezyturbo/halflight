@@ -1,6 +1,9 @@
 package io.github.wheezyturbo.halflight.gl
 
+import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
+import android.hardware.HardwareBuffer
+import android.media.Image
 import android.media.ImageReader
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
@@ -87,14 +90,17 @@ class Renderer(private val listener: Listener) {
     private var texture: SurfaceTexture? = null
     private var textureId = 0
     private var inputSurface: Surface? = null
-    private var idle: SurfaceTexture? = null
-    private var idleSurface: Surface? = null
-    private var idleId = 0
+    private var idle: ImageReader? = null
     private var reader: ImageReader? = null
+    // Raw pictures are taken from the camera on their own thread, so a slow draw never makes the
+    // camera wait for an empty buffer.
+    private val intake = HandlerThread("raw-intake").apply { start() }
+    private val intakeHandler = Handler(intake.looper)
+    private val rawQueue = ArrayDeque<Image>()
     private var raw: RawDeveloper? = null
     private var input = Shaders.Input.CAMERA_LOG
     private var programs = HashMap<String, Program>()
-    private var generation = 0
+    @Volatile private var generation = 0
 
     // Outputs
     private var screen: EGLSurface? = null
@@ -162,18 +168,16 @@ class Renderer(private val listener: Listener) {
             val rs = checkNotNull(lens.rawFor(out)) { "This lens gives no raw picture" }
             input = Shaders.Input.TEXTURE_LOG
             raw = RawDeveloper(lens, rs, out)
-            val r = ImageReader.newInstance(rs.size.width, rs.size.height, rs.format, 4)
-            r.setOnImageAvailableListener({ if (gen == generation) rawFrame(it) }, handler)
+            // One being drawn, two waiting, one arriving, one spare.
+            val r = ImageReader.newInstance(rs.size.width, rs.size.height, rs.format, 5)
+            r.setOnImageAvailableListener({ if (gen == generation) takeRaw(it, gen) }, intakeHandler)
             reader = r
             // Some cameras won't stream raw by itself, so a small ordinary picture runs beside it.
-            idleId = Gl.external()
-            idle = SurfaceTexture(idleId).apply {
-                val s = lens.sizes.firstOrNull { it == Size(1280, 720) } ?: lens.sizes.last { it.width >= 640 }
-                setDefaultBufferSize(s.width, s.height)
-                setOnFrameAvailableListener({ t -> if (gen == generation) runCatching { t.updateTexImage() } }, handler)
-            }
-            idleSurface = Surface(idle)
-            listOf(r.surface, idleSurface!!)
+            val s = lens.sizes.firstOrNull { it == Size(1280, 720) } ?: lens.sizes.last { it.width >= 640 }
+            val i = ImageReader.newInstance(s.width, s.height, ImageFormat.PRIVATE, 3, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
+            i.setOnImageAvailableListener({ runCatching { it.acquireLatestImage()?.close() } }, intakeHandler)
+            idle = i
+            listOf(r.surface, i.surface)
         } else {
             textureId = Gl.external()
             input = when (source) {
@@ -196,14 +200,12 @@ class Renderer(private val listener: Listener) {
         inputSurface?.release(); inputSurface = null
         texture?.setOnFrameAvailableListener(null)
         texture?.release(); texture = null
-        idleSurface?.release(); idleSurface = null
-        idle?.setOnFrameAvailableListener(null)
-        idle?.release(); idle = null
+        synchronized(rawQueue) { while (rawQueue.isNotEmpty()) rawQueue.removeFirst().close() }
+        idle?.close(); idle = null
         reader?.close(); reader = null
         raw?.release(); raw = null
-        for (t in intArrayOf(textureId, idleId)) if (t != 0) GLES30.glDeleteTextures(1, intArrayOf(t), 0)
+        if (textureId != 0) GLES30.glDeleteTextures(1, intArrayOf(textureId), 0)
         textureId = 0
-        idleId = 0
     }
 
     fun setScreen(surface: Surface?, w: Int, h: Int) = onGl {
@@ -255,6 +257,7 @@ class Renderer(private val listener: Listener) {
             }
         }
         thread.quitSafely()
+        intake.quitSafely()
     }
 
     private fun cameraFrame(t: SurfaceTexture) {
@@ -265,16 +268,23 @@ class Renderer(private val listener: Listener) {
         } catch (e: Exception) { broken(e) }
     }
 
-    private fun rawFrame(r: ImageReader) {
-        var image = try { r.acquireNextImage() } catch (e: Exception) { null } ?: return
-        // If drawing has fallen behind, go straight to the newest picture. The recorder counts the gap.
-        val clock = if (lens?.realtimeClock == true) android.os.SystemClock.elapsedRealtimeNanos() else System.nanoTime()
-        if (clock - image.timestamp > 250_000_000L) runCatching { r.acquireLatestImage() }.getOrNull()?.let { image.close(); image = it }
+    /** Runs on the intake thread. If drawing falls behind, the oldest waiting picture goes. */
+    private fun takeRaw(r: ImageReader, gen: Int) {
+        val image = try { r.acquireNextImage() } catch (e: Exception) { null } ?: return
+        synchronized(rawQueue) {
+            if (gen != generation) { image.close(); return }
+            if (rawQueue.size >= 2) rawQueue.removeFirst().close()
+            rawQueue.addLast(image)
+        }
+        handler.post { if (gen == generation) rawFrame() }
+    }
+
+    private fun rawFrame() {
+        val image = synchronized(rawQueue) { rawQueue.removeFirstOrNull() } ?: return
         try {
             egl.rest()
-            val dev = raw ?: return
             val ts = image.timestamp
-            val tex = image.use { dev.develop(it) }
+            val tex = image.use { i -> (raw ?: return).develop(i) }
             draw(ts, tex, GLES30.GL_TEXTURE_2D)
         } catch (e: Exception) { broken(e) }
     }
