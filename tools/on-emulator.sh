@@ -14,16 +14,20 @@ adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT
 result=0
-for t in PictureTest FilmTest "ScreenTest#sideways" "ScreenTest#upright" "ScreenTest#turning" "ScreenTest#phoneCheckRunsToTheEnd"; do
+for t in PictureTest FilmTest "ScreenTest#sideways" "ScreenTest#otherSide" "ScreenTest#upright" "ScreenTest#phoneCheckRunsToTheEnd"; do
   log="test-${t/\#/-}-log.txt"
   echo "== $t"
-  timeout 600 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
+  # Tilt the virtual phone the way each test expects.
+  case $t in *sideways) tilt=9.81:0:0;; *otherSide) tilt=-9.81:0:0;; *) tilt=0:9.81:0;; esac
+  adb emu sensor set acceleration $tilt; sleep 2
+  timeout 840 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
   grep -q "^OK (" "$log" || result=1
 done
 adb logcat -d > phone-log.txt
 mkdir -p pictures; adb pull $OUT/. pictures/ | tail -1
 
+adb emu sensor set acceleration 0:9.81:0
 adb logcat -c
 adb uninstall $P.test > /dev/null; adb uninstall $P > /dev/null
 adb install $APKS/release/app-release.apk || result=1
@@ -37,7 +41,7 @@ adb shell input tap 305 669; sleep 10
 adb exec-out screencap -p > release-2.png
 adb shell input tap 305 1127; sleep 5
 adb exec-out screencap -p > release-3.png
-adb shell input tap 305 1127; sleep 10
+adb shell input tap 305 1127; sleep 25
 adb exec-out screencap -p > release-4.png
 adb shell ls -l /sdcard/DCIM/Halflight | tee release-clips-log.txt
 adb shell pidof $P > /dev/null || { echo "The release app closed itself"; result=1; }

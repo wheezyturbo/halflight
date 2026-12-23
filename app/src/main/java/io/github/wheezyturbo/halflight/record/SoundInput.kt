@@ -94,11 +94,19 @@ class SoundInput(
         take = null
     }
 
+    /** A moment of sound and when its first sample was heard, on both clocks a camera may use. */
+    private class Piece(val data: ShortArray, val count: Int, val monoNs: Long, val bootNs: Long)
+
+    // The camera's first frame is already a little old when it arrives here. Keeping the last second
+    // and a half means its sound is still around, so a clip's sound starts with its picture.
+    private val recent = ArrayDeque<Piece>()
+
     private fun loop(rec: AudioRecord) {
         val chunk = ShortArray(CHUNK * channels)
         val stamp = AudioTimestamp()
         var read = 0L
         var quietReads = 0
+        recent.clear()
         try {
             while (running) {
                 val n = rec.read(chunk, 0, chunk.size)
@@ -110,15 +118,19 @@ class SoundInput(
                 val frames = n / channels
                 read += frames
                 level(chunk, n)
+                // Time of this chunk's first sample.
+                val mono = if (rec.getTimestamp(stamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS)
+                    stamp.nanoTime + (read - frames - stamp.framePosition) * 1_000_000_000L / RATE
+                else System.nanoTime() - frames * 1_000_000_000L / RATE
+                val piece = Piece(chunk.copyOf(), n, mono, mono + android.os.SystemClock.elapsedRealtimeNanos() - System.nanoTime())
+                recent.addLast(piece)
+                while (recent.size > KEEP) recent.removeFirst()
                 val t = take ?: continue
                 if (t.done.count == 0L) continue
                 try {
-                    val base = if (t.boot) AudioTimestamp.TIMEBASE_BOOTTIME else AudioTimestamp.TIMEBASE_MONOTONIC
-                    // Time of this chunk's first sample, on the camera's own clock.
-                    val at = if (rec.getTimestamp(stamp, base) == AudioRecord.SUCCESS)
-                        stamp.nanoTime + (read - frames - stamp.framePosition) * 1_000_000_000L / RATE
-                    else (if (t.boot) android.os.SystemClock.elapsedRealtimeNanos() else System.nanoTime()) - frames * 1_000_000_000L / RATE
-                    encode(t, chunk, n, at)
+                    if (t.samples >= 0) encode(t, piece)
+                    else if (t.zeroNs != 0L) for (p in recent) encode(t, p)
+                    if (t.end) finish(t)
                 } catch (e: Exception) {
                     Log.e(TAG, "sound encoder", e)
                     finish(t)
@@ -162,18 +174,16 @@ class SoundInput(
 
     private fun db(x: Float) = if (x < 1e-5f) -100f else 20f * log10(x)
 
-    private fun encode(t: Take, a: ShortArray, n: Int, atNs: Long) {
+    private fun encode(t: Take, p: Piece) {
+        val a = p.data
+        val n = p.count
+        val atNs = if (t.boot) p.bootNs else p.monoNs
         val c = t.codec ?: newCodec().also { t.codec = it }
         var from = 0
         if (t.samples < 0) {
-            val zero = t.zeroNs
-            if (zero == 0L) {
-                if (t.end) finish(t)
-                return
-            }
-            val early = zero - atNs
+            val early = t.zeroNs - atNs
             val skip = if (early > 0) (early * RATE / 1_000_000_000L).toInt() else 0
-            if (skip * channels >= n) { if (t.end) finish(t); return }
+            if (skip * channels >= n) return
             from = skip * channels
             t.samples = 0
             t.offsetUs = if (early < 0) -early / 1000 else 0
@@ -190,7 +200,6 @@ class SoundInput(
             from += count
         }
         drain(t, c, false)
-        if (t.end) finish(t)
     }
 
     private fun newCodec(): MediaCodec {
@@ -242,6 +251,7 @@ class SoundInput(
         private const val TAG = "HalflightSound"
         const val RATE = 48_000
         private const val CHUNK = 1024
+        private const val KEEP = RATE * 3 / 2 / CHUNK
 
         fun inputs(context: Context): List<AudioDeviceInfo> = context.getSystemService(AudioManager::class.java)
             .getDevices(AudioManager.GET_DEVICES_INPUTS).filter {

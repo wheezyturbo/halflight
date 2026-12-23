@@ -87,6 +87,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             }
         }
         try {
+            if (!wait(20_000) { !c.busy }) return "$got, the last test is still finishing"
             var started = false
             onMain { started = c.startRecording() }
             if (!started) return "$got, recording didn't start. ${problem.orEmpty()}"
@@ -100,7 +101,7 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             val dropped = r.dropped
             val live = c.measuredFps
             onMain { c.stopRecording() }
-            if (!latch.await(10, TimeUnit.SECONDS)) return "$got, the file never finished"
+            if (!latch.await(20, TimeUnit.SECONDS)) return "$got, the file never finished"
             val f = made.firstOrNull()?.file ?: return "$got, no file. ${problem.orEmpty()}"
             val file = describe(f)
             f.delete()

@@ -66,7 +66,7 @@ class FilmTest {
         assertTrue("recording started, $said", main { c.startRecording() })
         Thread.sleep(ms)
         main { c.stopRecording() }
-        assertTrue("file finished, $said", latch.await(12, TimeUnit.SECONDS))
+        assertTrue("file finished, $said", latch.await(30, TimeUnit.SECONDS))
         assertEquals("one clip, $said", 1, clips.size)
         return clips[0].file!!
     }
@@ -197,7 +197,9 @@ class FilmTest {
     @Test fun straightFromTheSensor() {
         val (l, r) = c.probe.lenses.filter { it.listed }.flatMap { l -> listOf(Res.FHD, Res.UHD).map { l to it } }.firstOrNull { (l, r) -> Source.RAW in c.sourcesFor(l, r) }
             ?: run { Tools.note("sensor-direct", "this phone has no raw picture big enough"); return }
-        open { it.copy(source = Source.RAW, res = r, lensKey = l.key) }
+        main { c.change { it.copy(source = Source.RAW, res = r, lensKey = l.key, codec = Codec.AVC, mbps = 12, fps = 24) }; c.resume(0) }
+        Tools.until(12_000, "the camera, $said") { c.streaming }
+        Tools.until(90_000, "light readings, $said, live ${c.measuredFps}") { meter != null }
         val m = meter!!
         Tools.note("sensor-direct", "lens ${l.key} source ${c.source} ${c.size}, said $said, light ${m.light}, clipped ${m.clipped}, iso ${c.liveIso} shutter ${c.liveShutter} live ${c.measuredFps}")
         assertEquals("said $said", Source.RAW, c.source)

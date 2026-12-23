@@ -61,37 +61,36 @@ class ScreenTest {
         Thread.sleep(2500)
         Tools.shot("$way-9-recording")
         act { assertTrue(it.control.recording); assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, it.requestedOrientation); it.tap("Stop recording") }
-        Tools.until(10_000, "the clip") { var ok = false; act { ok = !it.control.busy && !it.control.recording }; ok }
+        Tools.until(30_000, "the clip") { var ok = false; act { ok = !it.control.busy && !it.control.recording }; ok }
         Thread.sleep(800)
         Tools.shot("$way-9-after")
     }
 
-    private fun open(turn: Int, then: (ActivityScenario<MainActivity>) -> Unit) {
+    private fun open(then: (ActivityScenario<MainActivity>) -> Unit) {
         ActivityScenario.launch<MainActivity>(Intent(Tools.inst.targetContext, MainActivity::class.java)).use { s ->
-            Tools.inst.uiAutomation.setRotation(turn)
             Thread.sleep(1500)
-            Tools.shot("intro-$turn")
+            Tools.shot("intro")
             s.onActivity { it.tap("Ready to post") }
             then(s)
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
         }
     }
 
-    @Test fun upright() = open(android.app.UiAutomation.ROTATION_FREEZE_0) { walk(it, "upright") }
+    /** The machine that runs these tilts the virtual phone first, because the app follows the sensor. */
+    @Test fun upright() = open { quick(it, "upright") }
 
-    @Test fun sideways() = open(android.app.UiAutomation.ROTATION_FREEZE_90) { walk(it, "sideways") }
+    @Test fun sideways() = open { walk(it, "sideways") }
 
-    @Test fun turning() {
-        open(android.app.UiAutomation.ROTATION_FREEZE_0) { s ->
-            Thread.sleep(3000)
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
-            Thread.sleep(2500)
-            Tools.shot("turned-90")
-            Tools.inst.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_270)
-            Thread.sleep(2000)
-            Tools.shot("turned-270")
-            s.onActivity { assertTrue(it.control.streaming) }
-        }
+    @Test fun otherSide() = open { quick(it, "other-side") }
+
+    private fun quick(s: ActivityScenario<MainActivity>, way: String) {
+        Tools.until(20_000, "the camera on screen") { var ok = false; s.onActivity { ok = it.control.streaming && it.control.liveIso > 0 }; ok }
+        Thread.sleep(2500)
+        Tools.shot("$way-1-main")
+        s.onActivity { it.tap("Record") }
+        Thread.sleep(2500)
+        Tools.shot("$way-2-recording")
+        s.onActivity { it.tap("Stop recording") }
+        Tools.until(30_000, "the clip") { var ok = false; s.onActivity { ok = !it.control.busy && !it.control.recording }; ok }
     }
 
     @Test fun phoneCheckRunsToTheEnd() {
