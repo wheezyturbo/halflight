@@ -16,7 +16,7 @@ IMAGE="system-images;android-34;google_apis;x86_64"
 cat setup-log.txt
 D=$ANDROID_AVD_HOME/phone.avd
 [ -d "$D" ] || { echo 'no virtual phone was made'; exit 1; }
-printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.camera.back=virtualscene\nhw.camera.front=emulated\nhw.gpu.enabled=yes\nhw.keyboard=yes\n' >> "$D/config.ini"
+printf 'hw.ramSize=3072\nhw.cpu.ncore=2\ndisk.dataPartition.size=6G\nhw.camera.back=virtualscene\nhw.camera.front=emulated\nhw.gpu.enabled=yes\nhw.keyboard=yes\n' >> "$D/config.ini"
 
 boot() {
   nohup emulator -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back "$1" -camera-front emulated >> emulator-log.txt 2>&1 &

@@ -37,9 +37,8 @@ jobs:
         run: |
           out=$(mktemp -d)
           cp app/build/outputs/apk/release/*.apk "$out/halflight.apk" || true
-          cp -r app/build/outputs/connected_android_test_additional_output "$out/pictures" || true
+          cp -r pictures "$out/pictures" || true
           mkdir -p "$out/reports"
-          find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} "$out/reports/" \; || true
           cp *-log.txt release-*.png "$out/reports/" || true
           cd "$out"
           git init -q -b build-output
