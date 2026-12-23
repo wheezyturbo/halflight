@@ -2,6 +2,8 @@
 # Makes a virtual phone on a build machine, starts it, and runs on-emulator.sh against it.
 export ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
 PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+# The tool that makes the phone and the one that runs it look in different places unless told.
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
 IMAGE="system-images;android-34;google_apis;x86_64"
 {
   ls -l /dev/kvm; nproc; free -m; df -h .
@@ -12,15 +14,17 @@ IMAGE="system-images;android-34;google_apis;x86_64"
   avdmanager list avd
 } > setup-log.txt 2>&1
 cat setup-log.txt
-D=$(ls -d ~/.android/avd/phone.avd ~/.config/.android/avd/phone.avd 2>/dev/null | head -1)
-[ -n "$D" ] && printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.camera.back=virtualscene\nhw.camera.front=emulated\nhw.gpu.enabled=yes\nhw.keyboard=yes\n' >> "$D/config.ini"
+D=$ANDROID_AVD_HOME/phone.avd
+[ -d "$D" ] || { echo 'no virtual phone was made'; exit 1; }
+printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.camera.back=virtualscene\nhw.camera.front=emulated\nhw.gpu.enabled=yes\nhw.keyboard=yes\n' >> "$D/config.ini"
 
 boot() {
   nohup emulator -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back "$1" -camera-front emulated >> emulator-log.txt 2>&1 &
+  local pid=$!
   for _ in $(seq 60); do
     sleep 4
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { echo "started with $1 camera" | tee -a emulator-log.txt; return 0; }
-    kill -0 %1 2>/dev/null || break
+    kill -0 $pid 2>/dev/null || break
   done
   echo "didn't start with $1 camera" | tee -a emulator-log.txt
   adb devices >> emulator-log.txt; adb emu kill; sleep 3; pkill -f qemu-system; sleep 2
