@@ -577,6 +577,10 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
         sheet.open("settings", "Settings") {
             if (c.recording) note("Recording. The quality settings wait until you stop.", Ink.EMBER)
             val free = !c.recording
+            // News about an update goes on top, and otherwise the section stays out of the way.
+            val u = updates?.takeIf { it.available }
+            val news = u != null && u.state !is Updater.State.Idle && u.state !is Updater.State.Newest
+            if (news) updateRows(u!!)
             heading("QUALITY")
             if (l != null) {
                 choices("Size", if (s.res == Res.GATE) "Open gate uses more of the sensor's height, so you can crop to upright or wide later." else null,
@@ -628,7 +632,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
             action("Check this phone") { openCheck() }
             note("Records a few seconds in each mode, then shows what your phone really does. Send the result back to get Halflight tuned for it.")
 
-            updates?.takeIf { it.available }?.let { updateRows(it) }
+            if (u != null && !news) updateRows(u)
 
             heading("ABOUT")
             note("Halflight ${BuildConfig.VERSION_NAME}. Free and open source, under the GNU General Public License, version 3 or later. It has no ads and no accounts. " +

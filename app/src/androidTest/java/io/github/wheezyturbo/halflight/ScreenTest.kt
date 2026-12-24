@@ -215,7 +215,9 @@ class ScreenTest {
         val s = Screen()
         Tools.until(60_000, "news of the update") { s.state() is Updater.State.Found }
         Tools.shot("update-1-found")
-        s.onActivity { it.tap("Settings"); it.updater!!.fetch(offered) }
+        s.onActivity { it.tap("Settings") }
+        Tools.shot("update-1-settings")
+        s.onActivity { it.tap("Download (${(offered.size + 999) / 1000} kB)") }
         Tools.until(60_000, "the download") { s.state() is Updater.State.Ready }
         Tools.shot("update-2-ready")
         s.onActivity { it.tap("Install") }

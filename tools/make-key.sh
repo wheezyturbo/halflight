@@ -18,12 +18,12 @@ openssl pkcs12 -export -name halflight -inkey "$D/tmp.pem" -in "$D/certificate.p
 rm -f "$D/tmp.pem"
 echo "Made the key in $D"
 [ -n "$NO_UPLOAD" ] && exit 0
-if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
-  base64 < "$D/halflight.p12" | tr -d '\n' | gh secret set HALFLIGHT_KEY --repo "$REPO"
-  tr -d '\n' < "$D/password.txt" | gh secret set HALFLIGHT_KEY_PASS --repo "$REPO"
+base64 < "$D/halflight.p12" | tr -d '\n' > "$D/for-github.txt"
+if command -v gh > /dev/null && gh auth status > /dev/null 2>&1 &&
+  gh secret set HALFLIGHT_KEY --repo "$REPO" < "$D/for-github.txt" &&
+  tr -d '\n' < "$D/password.txt" | gh secret set HALFLIGHT_KEY_PASS --repo "$REPO"; then
   echo "GitHub has it too, as two secrets of $REPO. Now copy $D somewhere safe."
 else
-  base64 < "$D/halflight.p12" | tr -d '\n' > "$D/for-github.txt"
   echo "Now add two secrets at https://github.com/$REPO/settings/secrets/actions"
   echo "  HALFLIGHT_KEY       everything in $D/for-github.txt"
   echo "  HALFLIGHT_KEY_PASS  the line in $D/password.txt"
