@@ -9,7 +9,8 @@ set -e
 S=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/ | sort -V | tail -1)apksigner
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 OLD=(--ks app/trial.jks --ks-key-alias trial --ks-pass pass:halflight)
-NEW=(--ks "$3" --ks-type PKCS12 --ks-key-alias halflight --ks-pass env:HALFLIGHT_KEY_PASS)
+# The file holds one key, whatever name the computer that made it gave it.
+NEW=(--ks "$3" --ks-type PKCS12 --ks-pass env:HALFLIGHT_KEY_PASS)
 "$S" rotate --out "$T/handover" --old-signer "${OLD[@]}" --new-signer "${NEW[@]}"
 # 28 puts the handover where every Android this app runs on can read it.
 "$S" sign --lineage "$T/handover" --rotation-min-sdk-version 28 --out "$2" "${OLD[@]}" --next-signer "${NEW[@]}" "$1"

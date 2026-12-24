@@ -1,0 +1,61 @@
+# Makes throwaway keys the way each kind of computer would, and signs an app with every one of them.
+name: Key scripts
+
+on:
+  push:
+    paths: ['tools/make-key.*', 'tools/sign.sh', '.github/workflows/keys.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { NO_UPLOAD: '1' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: The PowerShell that comes with Windows
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-key.ps1 -Folder keys\powershell5
+      - name: The newer PowerShell
+        shell: pwsh
+        run: ./tools/make-key.ps1 -Folder keys/powershell7
+      - name: Git Bash
+        shell: bash
+        run: bash tools/make-key.sh "$PWD/keys/gitbash"
+      - name: Nothing is left behind in Windows
+        shell: powershell
+        run: if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=Halflight') { throw 'a copy of the key is still in Windows' }
+      - uses: actions/upload-artifact@v4
+        with: { name: throwaway-keys, path: keys, retention-days: 1 }
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 10
+    env: { NO_UPLOAD: '1' }
+    steps:
+      # A bare Arch, with nothing added, the way the instructions run it.
+      - run: |
+          curl -fsSLo make-key.sh "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/tools/make-key.sh"
+          bash make-key.sh "$PWD/keys/arch"
+      - uses: actions/upload-artifact@v4
+        with: { name: throwaway-keys-arch, path: keys, retention-days: 1 }
+
+  sign:
+    needs: [windows, arch]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'throwaway-keys*', path: keys, merge-multiple: true }
+      - name: Sign with each, through the same text that goes to GitHub
+        run: |
+          curl -fsSLo app.apk "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/build-output/halflight.apk"
+          for k in powershell5 powershell7 gitbash arch; do
+            echo "== $k"; ls keys/$k
+            base64 -d < keys/$k/for-github.txt > key.p12
+            HALFLIGHT_KEY_PASS=$(cat keys/$k/password.txt) bash tools/sign.sh app.apk $k.apk key.p12
+          done

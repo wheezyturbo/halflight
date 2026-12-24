@@ -46,7 +46,8 @@ push, and films with it on a virtual phone.
 
 `app/trial.jks` signs test builds so that each installs over the last. It is public, so an APK signed
 only with it could come from anyone. Releases are signed with a private key that takes over from it
-(`tools/make-key.sh`, `tools/sign.sh`), and the app takes updates only from that key.
+(`tools/make-key.sh`, or `tools/make-key.ps1` on Windows, and
+`tools/sign.sh`), and the app takes updates only from that key.
 
 To release: raise the version in `app/build.gradle.kts`, write `notes.txt`, push, wait for the tests
 to pass, then push a tag such as `v0.5.0`. If you publish your own version, change the app's id and
