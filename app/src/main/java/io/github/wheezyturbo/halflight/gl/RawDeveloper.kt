@@ -140,7 +140,7 @@ class RawDeveloper(private val lens: Lens, private val raw: Lens.RawSize, out: S
     }
 
     companion object {
-        private val VIRTUAL = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
+        val VIRTUAL = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
 
         const val FULL_SCREEN = """#version 300 es
 void main() {

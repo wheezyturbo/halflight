@@ -32,21 +32,20 @@ object HalfLog {
 
     /**
      * Points for the camera's own tone curve, as in, out, in, out. The camera feeds it values from 0
-     * to 1, where 1 is sensor clip. Points are spaced evenly on the output side, so the straight
-     * lines the camera draws between them stay closest to the real curve in the shadows.
+     * to 1, where 1 is sensor clip.
+     *
+     * The points are evenly spaced on the way in. Packing them into the shadows would follow the curve
+     * more closely, and Android allows it, but the Poco F6 reads any list as if it were evenly spaced.
+     * It turned such a list into a straight line, which left every log clip dark with crushed shadows.
      */
     fun tonemapPoints(maxPoints: Int): FloatArray {
         val n = maxPoints.coerceIn(2, 128)
-        val y0 = encode(0.0)
-        val y1 = encode(CLIP)
         val out = FloatArray(n * 2)
         for (i in 0 until n) {
-            val y = y0 + (y1 - y0) * i / (n - 1)
-            out[i * 2] = (decode(y) / CLIP).coerceIn(0.0, 1.0).toFloat()
-            out[i * 2 + 1] = y.toFloat()
+            val x = i.toDouble() / (n - 1)
+            out[i * 2] = x.toFloat()
+            out[i * 2 + 1] = encode(x * CLIP).toFloat()
         }
-        out[0] = 0f
-        out[(n - 1) * 2] = 1f
         return out
     }
 

@@ -30,8 +30,25 @@ class CoreTest {
                 val y = p[i * 2 - 1] + (p[i * 2 + 1] - p[i * 2 - 1]) * (x - a) / (b - a)
                 worst = maxOf(worst, abs(y - HalfLog.encode(x * HalfLog.CLIP)))
             }
-            if (n >= 32) assertTrue("$n points: off by $worst", worst < 1.5 / 255)
+            if (n >= 64) assertTrue("$n points: off by $worst", worst < 5.3 / 255)
         }
+    }
+
+    @Test fun tonemapCurveSurvivesACameraThatIgnoresTheSpacing() {
+        // The Poco F6 takes the outputs as if the inputs were evenly spaced.
+        val p = HalfLog.tonemapPoints(64)
+        for (i in 0 until 64) {
+            assertEquals(i / 63f, p[i * 2], 1e-6f)
+            assertEquals(HalfLog.encode(i / 63.0 * HalfLog.CLIP), p[i * 2 + 1].toDouble(), 1e-5)
+        }
+    }
+
+    @Test fun skippingHasToLastBeforeItCounts() {
+        val w = SkipWatch(60, 0.03)
+        fun stretch(skips: Int): Boolean { var hit = false; for (i in 0 until 60) hit = w.picture(if (i < skips) 1 else 0) || hit; return hit }
+        assertFalse(stretch(10)); assertFalse(stretch(1)); assertFalse(stretch(10)); assertTrue(stretch(8))
+        w.reset()
+        repeat(5) { assertFalse(stretch(1)) }
     }
 
     @Test fun looksKeepMiddleGreyAndNeverFold() {

@@ -295,6 +295,7 @@ class Renderer(private val listener: Listener) {
         try {
             egl.rest()
             t.updateTexImage()
+            arrivedAfterMs = (android.os.SystemClock.elapsedRealtimeNanos() - t.timestamp) / 1_000_000
             draw(t.timestamp, textureId, GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
         } catch (e: Exception) { broken(e) }
     }
@@ -386,6 +387,14 @@ class Renderer(private val listener: Listener) {
     /** Longest time one recorded picture took to draw and hand over, for the phone check. */
     @Volatile var slowestMs = 0L
 
+    /** Total drawing time and number of recorded pictures, for the phone check. */
+    @Volatile var drawnNs = 0L
+    @Volatile var drawn = 0
+
+    /** How long after the sensor read it the newest picture reached the app, in milliseconds. */
+    @Volatile var arrivedAfterMs = 0L
+        private set
+
     /** Measures every picture instead of one in three. For the phone check only. */
     @Volatile var measureAll = false
 
@@ -448,6 +457,8 @@ class Renderer(private val listener: Listener) {
             egl.rest()
             val took = System.nanoTime() - from
             slowestMs = maxOf(slowestMs, took / 1_000_000)
+            drawnNs += took
+            drawn++
             k.drew(took)
         }
 

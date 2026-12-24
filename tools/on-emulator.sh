@@ -31,7 +31,7 @@ for t in ${TESTS//release/}; do
   # Tilt the virtual phone the way each test expects.
   case $t in *sideways) tilt=9.81:0:0;; *otherSide) tilt=-9.81:0:0;; *) tilt=0:9.81:0;; esac
   adb emu sensor set acceleration $tilt; sleep 2
-  timeout 600 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
+  timeout 800 adb shell am instrument -w -r -e class $P.$t -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" |
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
   grep -q "^OK (" "$log" || { result=1; adb exec-out screencap -p > "pictures/end-of-${t/\#/-}.png"; }
   adb logcat -d >> phone-log.txt; adb logcat -c

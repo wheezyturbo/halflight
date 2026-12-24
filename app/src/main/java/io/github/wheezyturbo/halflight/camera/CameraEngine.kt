@@ -62,6 +62,8 @@ data class Shot(
     val steadyLens: Boolean = true,
     val sharpen: Boolean = false,
     val cleanNoise: Boolean = true,
+    /** How much work to take off the camera when it can't keep up: 0 none, 1 light noise cleaning, 2 no noise cleaning. */
+    val ease: Int = 0,
 )
 
 /** What the camera says it did for one frame. */
@@ -72,6 +74,7 @@ class FrameInfo(
     val shading: FloatArray?, val shadingCols: Int, val shadingRows: Int, val black: FloatArray?,
     /** The ISO this frame was asked for, or 0 when the camera chose. */
     val askedIso: Int = 0, val boost: Int = 100,
+    val noiseMode: Int = -1,
 )
 
 /** Owns the camera. Every camera call happens on its own thread. */
@@ -314,8 +317,11 @@ class CameraEngine(context: Context, private val listener: Listener) {
         // Phone sharpening is what gives phone video its hard edges, so it is off unless asked for.
         val edge = if (shot.sharpen) CameraMetadata.EDGE_MODE_FAST else CameraMetadata.EDGE_MODE_OFF
         if (edge in l.edgeModes) b.set(CaptureRequest.EDGE_MODE, edge)
-        val nr = if (shot.cleanNoise) listOf(CameraMetadata.NOISE_REDUCTION_MODE_FAST) else
-            listOf(CameraMetadata.NOISE_REDUCTION_MODE_OFF, CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)
+        val nr = when {
+            !shot.cleanNoise || shot.ease >= 2 -> listOf(CameraMetadata.NOISE_REDUCTION_MODE_OFF, CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)
+            shot.ease == 1 -> listOf(CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL, CameraMetadata.NOISE_REDUCTION_MODE_OFF)
+            else -> listOf(CameraMetadata.NOISE_REDUCTION_MODE_FAST)
+        }
         nr.firstOrNull { it in l.nrModes }?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
 
         if (s.source == Source.LOG && l.logInCamera) {
@@ -383,6 +389,7 @@ class CameraEngine(context: Context, private val listener: Listener) {
                     black = if (raw) result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL) else null,
                     askedIso = if (r.get(CaptureRequest.CONTROL_AE_MODE) == CameraMetadata.CONTROL_AE_MODE_OFF) r.get(CaptureRequest.SENSOR_SENSITIVITY) ?: 0 else 0,
                     boost = (result.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100).coerceAtLeast(100),
+                    noiseMode = result.get(CaptureResult.NOISE_REDUCTION_MODE) ?: -1,
                 ),
             )
         }

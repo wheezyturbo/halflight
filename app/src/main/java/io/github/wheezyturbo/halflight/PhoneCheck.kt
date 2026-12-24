@@ -18,9 +18,11 @@ import java.util.concurrent.TimeUnit
  * deleted straight away. The report has no pictures, sound, location or account details in it.
  */
 class PhoneCheck(private val c: Controller, private val folder: File, private val onStep: (Int, Int, String) -> Unit, private val onDone: (String) -> Unit) {
-    private class Plan(val name: String, val lens: Lens, val apply: (Settings) -> Settings)
+    private class Plan(val name: String, val lens: Lens, val ease: Int?, val apply: (Settings) -> Settings)
 
     @Volatile private var cancelled = false
+    /** Share of pictures the camera skipped at 4K 30 with each amount of noise cleaning. */
+    private val skipped = HashMap<Int, Double>()
     private val main: Handler = c.main
 
     fun cancel() { cancelled = true }
@@ -38,6 +40,8 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
                 val line = runCatching { run(p) }.getOrElse { "failed: ${it.message}" }
                 lines.append("  ${p.name}: $line\n")
             }
+            onMain { c.forcedEase = null }
+            pickEase()?.let { lines.append("  4K 30 will use: $it\n") }
             if (!cancelled) {
                 main.post { onStep(plans.size, plans.size, "Focus and colour") }
                 lines.append("\nBY HAND\n").append(runCatching { byHand() }.getOrElse { "  failed: ${it.message}\n" })
@@ -49,24 +53,43 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
         }, "phone-check").start()
     }
 
+    /** Keeps the cleanest picture that doesn't skip, so the check also sets the app up. */
+    private fun pickEase(): String? {
+        val usual = skipped[0] ?: return null
+        if (skipped.size < 3) return null
+        val step = if (usual <= 0.03) 0 else skipped.toSortedMap().entries.firstOrNull { it.value <= 0.03 }?.key ?: Controller.GAVE_UP
+        onMain {
+            c.change { it.copy(lensKey = c.probe.main?.key ?: it.lensKey, res = Res.UHD, fps = 30, source = Source.LOG) }
+            c.rememberEase(step)
+        }
+        return when (step) { 0 -> "full noise cleaning"; 1 -> "light noise cleaning"; 2 -> "no noise cleaning"; else -> "full noise cleaning, since less didn't help" }
+    }
+
     private fun plans(): List<Plan> = buildList {
         val m = c.probe.main ?: return@buildList
         val base: (Settings) -> Settings = {
             it.copy(lensKey = m.key, res = Res.UHD, fps = 24, source = Source.LOG, codec = Codec.HEVC10, mbps = 100, allIntra = false, slowTo = 0,
                 autoIso = true, naturalShutter = true, autoWhite = true, autoFocus = true, steadyElectronic = false, bake = false)
         }
-        fun plan(name: String, l: Lens = m, f: (Settings) -> Settings) { add(Plan(name, l) { f(base(it)).copy(lensKey = l.key) }) }
+        fun plan(name: String, l: Lens = m, ease: Int? = null, f: (Settings) -> Settings) { add(Plan(name, l, ease) { f(base(it)).copy(lensKey = l.key) }) }
         plan("Main 4K 24 log 10-bit") { it }
-        plan("Main 4K 30 log 10-bit") { it.copy(fps = 30) }
+        plan("Main 4K 30 log 10-bit", ease = 0) { it.copy(fps = 30) }
+        plan("Main 4K 30 log, light noise cleaning", ease = 1) { it.copy(fps = 30) }
+        plan("Main 4K 30 log, no noise cleaning", ease = 2) { it.copy(fps = 30) }
+        plan("Main 1080p 30 log") { it.copy(res = Res.FHD, fps = 30) }
         plan("Main 4K 60 log 10-bit") { it.copy(fps = 60, mbps = 150) }
         plan("Main 1080p 60 log") { it.copy(res = Res.FHD, fps = 60, mbps = 60) }
         plan("Main 4K 24 top bitrate") { it.copy(mbps = 400) }
         plan("Main open gate 24") { it.copy(res = Res.GATE) }
         plan("Main 4K 24 white balance set by hand") { it.copy(autoWhite = false, kelvin = 4500) }
         plan("Main 4K 24 electronic steady") { it.copy(steadyElectronic = true) }
-        if (m.hlg10) plan("Main 4K 24 10-bit camera") { it.copy(source = Source.HLG10) }
+        if (m.hlg10) {
+            plan("Main 4K 24 10-bit camera") { it.copy(source = Source.HLG10) }
+            plan("Main 4K 30 10-bit camera") { it.copy(source = Source.HLG10, fps = 30) }
+        }
         if (Source.RAW in c.sourcesFor(m, Res.UHD)) {
             plan("Main 4K 24 sensor direct") { it.copy(source = Source.RAW) }
+            plan("Main 4K 30 sensor direct") { it.copy(source = Source.RAW, fps = 30) }
             plan("Main 1080p 30 sensor direct") { it.copy(source = Source.RAW, res = Res.FHD, fps = 30) }
         }
         for (h in m.highSpeed.filter { it.size == Res.FHD.size }.sortedBy { it.fps }) plan("Main 1080p ${h.fps} slow motion") { it.copy(res = Res.FHD, fps = h.fps, slowTo = 24) }
@@ -77,7 +100,11 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
     }
 
     private fun run(p: Plan): String {
-        onMain { c.change(p.apply) }
+        onMain {
+            c.change(p.apply)
+            // Neighbouring tests can share their settings, so this always starts the camera afresh.
+            if (p.ease != null || c.forcedEase != null) c.tryEase(p.ease)
+        }
         if (!wait(6000) { c.streaming }) return "the camera didn't start"
         Thread.sleep(1500)
         val got = "${c.source.label}, ${c.size.width}x${c.size.height}"
@@ -106,14 +133,19 @@ class PhoneCheck(private val c: Controller, private val folder: File, private va
             val ask = c.settings.fps
             val dropped = r.dropped
             val live = c.measuredFps
-            val more = "frames ${r.frames}, run-up ${r.runUp}, late at [${r.lateAt.joinToString(" ")}], camera skipped ${c.cameraGaps}, slowest draw ${c.renderer.slowestMs} ms, $look"
+            val shown = r.frames + r.runUp
+            p.ease?.let { skipped[it] = c.cameraGaps.toDouble() / (shown + c.cameraGaps).coerceAtLeast(1) }
+            val each = if (c.renderer.drawn > 0) c.renderer.drawnNs / c.renderer.drawn / 1_000_000 else 0
+            val more = "frames ${r.frames}, run-up ${r.runUp}, late at [${r.lateAt.joinToString(" ")}], camera skipped ${c.cameraGaps}, slowest draw ${c.renderer.slowestMs} ms, usual draw $each ms, arrives after ${c.renderer.arrivedAfterMs} ms, noise mode ${info?.noiseMode}, $look"
             onMain { c.stopRecording() }
             if (!latch.await(20, TimeUnit.SECONDS)) return "$got, the file never finished"
             val f = made.firstOrNull()?.file ?: return "$got, no file. ${problem.orEmpty()}"
             val file = describe(f)
             f.delete()
-            return "$got, asked $ask got %.2f fps, late frames %d, %s, encoder %s%s; ISO %d, shutter %d us, frame %d us, tone curve mode %d%s".format(
-                Locale.ROOT, live, dropped, file, r.encoderName, if (r.spec.tenBit) " 10-bit" else "", info?.iso ?: 0, (info?.shutterNs ?: 0) / 1000,
+            // Above 60 the screen shows only some of the pictures, so its rate says nothing about the file.
+            val rate = if (r.spec.direct) "pictures in the file ${r.frames}" else "got %.2f fps".format(Locale.ROOT, live)
+            return "$got, asked $ask $rate, late frames %d, %s, encoder %s%s; ISO %d, shutter %d us, frame %d us, tone curve mode %d%s".format(
+                Locale.ROOT, dropped, file, r.encoderName, if (r.spec.tenBit) " 10-bit" else "", info?.iso ?: 0, (info?.shutterNs ?: 0) / 1000,
                 (info?.frameDurationNs ?: 0) / 1000, info?.tonemapMode ?: -1, problem?.let { "; $it" }.orEmpty(),
             ) + "\n    " + more
         } finally {

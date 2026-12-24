@@ -21,8 +21,10 @@ import io.github.wheezyturbo.halflight.core.CubeLut
 import io.github.wheezyturbo.halflight.core.Exposure
 import io.github.wheezyturbo.halflight.core.Look
 import io.github.wheezyturbo.halflight.core.SensorColor
+import io.github.wheezyturbo.halflight.core.SkipWatch
 import io.github.wheezyturbo.halflight.core.WhiteBalance
 import io.github.wheezyturbo.halflight.gl.Meter
+import io.github.wheezyturbo.halflight.gl.RawDeveloper
 import io.github.wheezyturbo.halflight.gl.Renderer
 import io.github.wheezyturbo.halflight.gl.ViewState
 import io.github.wheezyturbo.halflight.record.Clip
@@ -315,6 +317,9 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         // Carry the exposure over on the same lens, so changing a setting outdoors doesn't flash white.
         autoShutterNow = if (l.key == exposedFor) minOf(autoShutterNow, settings.shutterNs) else settings.shutterNs
         openedAt = android.os.SystemClock.elapsedRealtime()
+        skips.reset()
+        tooMuch = false
+        lastStamp = 0L
         try {
             engine.pause()
             val stream = l.streamFor(size) ?: size
@@ -330,6 +335,41 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
     }
 
     private var session: SessionSpec? = null
+
+    // Taking work off a camera that skips pictures
+
+    private val skips = SkipWatch()
+    @Volatile private var tooMuch = false
+    private val easeKey get() = "ease ${lens?.key} ${size.width}x${size.height} ${settings.fps} ${source.name} " + android.os.Build.FINGERPRINT
+
+    /** Lets the phone check try each step itself. Null leaves it to the app. */
+    var forcedEase: Int? = null
+
+    /** How much work the camera has been let off in the mode that is running. */
+    val ease: Int get() = forcedEase ?: if (highSpeed || !settings.cleanNoise) 0 else curveNotes.getInt(easeKey, 0).coerceAtLeast(0)
+
+    /** Runs the present mode again with [step]. For the phone check. */
+    fun tryEase(step: Int?) { forcedEase = step; open() }
+
+    /** Remembers the step for this mode until the phone's software changes. */
+    fun rememberEase(step: Int) { curveNotes.edit().putInt(easeKey, step).apply() }
+
+    /** The camera kept skipping pictures, so it gets less to do from now on in this mode. */
+    private fun easeOff() {
+        tooMuch = false
+        val l = lens ?: return
+        if (closed || !active || recording || busy || privateFolder != null || forcedEase != null || !settings.cleanNoise || l.nrModes.size < 3) return
+        // Virtual phones skip pictures because they are slow at everything.
+        if (RawDeveloper.VIRTUAL) return
+        val now = curveNotes.getInt(easeKey, 0)
+        if (now == GAVE_UP) return
+        val next = now + 1
+        // Nothing helped, so go back to the clean picture rather than lose both.
+        if (next > 2) { rememberEase(GAVE_UP); open(); return }
+        rememberEase(next)
+        if (next == 1) say("The camera was skipping frames here, so Halflight cleans up less grain in this mode.")
+        open()
+    }
 
     /** Tries a simpler way to get a picture before giving up. */
     private fun fallBack(why: String) {
@@ -399,7 +439,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             gains = white?.gains, matrix = white?.matrix,
             diopters = if (s.autoFocus) null else s.diopters,
             focusArea = if (s.autoFocus) focusArea else null,
-            zoom = s.zoom, torch = torch, steadyLens = s.steadyLens, sharpen = s.sharpen, cleanNoise = s.cleanNoise,
+            zoom = s.zoom, torch = torch, steadyLens = s.steadyLens, sharpen = s.sharpen, cleanNoise = s.cleanNoise, ease = ease,
         )
     }
 
@@ -580,7 +620,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         return false
     }
 
-    private fun slowestReset() { renderer.slowestMs = 0L; cameraGaps = 0; lastStamp = 0L }
+    private fun slowestReset() { renderer.slowestMs = 0L; renderer.drawnNs = 0L; renderer.drawn = 0; cameraGaps = 0; lastStamp = 0L }
 
     /** Restarts the camera with the encoder as a second place to write. Null goes back to the screen alone. */
     private fun feedEncoder(surface: Surface?) {
@@ -632,6 +672,7 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
                 if (clips.isEmpty()) say("That clip came out empty, so nothing was saved.")
                 else if (dropped > 0 && dropped * 200 > frames) say("$dropped of $frames frames were late. Try a lower size or frame rate.")
                 ui?.onClips(clips)
+                if (tooMuch) easeOff()
                 ui?.onStatus()
             }
         }
@@ -673,7 +714,16 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
             exposureTimes[exposureAt] = info.timestamp
             exposureAt = (exposureAt + 1) % exposures.size
         }
-        if (lastStamp != 0L && info.frameDurationNs > 0 && info.timestamp - lastStamp > info.frameDurationNs * 3 / 2) cameraGaps++
+        var missing = 0
+        if (lastStamp != 0L && info.frameDurationNs > 0 && info.timestamp - lastStamp > info.frameDurationNs * 3 / 2) {
+            cameraGaps++
+            missing = ((info.timestamp - lastStamp + info.frameDurationNs / 2) / info.frameDurationNs - 1).toInt().coerceIn(1, 60)
+        }
+        // The first moments after opening are always rough, and say nothing about the mode.
+        if (!highSpeed && openFor > 1500 && !tooMuch && skips.picture(missing)) {
+            tooMuch = true
+            main.post { if (!recording) easeOff() }
+        }
         lastStamp = info.timestamp
         lastInfo = info
         liveIso = if (highSpeed) info.iso else (info.iso * info.boost / 100f * renderer.gain).toInt()
@@ -787,6 +837,8 @@ class Controller(private val context: Context) : CameraEngine.Listener, Renderer
         var pictureWait = 6000L
         /** Automatic ISO still stops at the setting. This is as far as anyone can turn it by hand. */
         private const val MOST_ISO = 6400
+        /** No step helped this mode. */
+        const val GAVE_UP = -1
         /** Lets tests film a tiny picture on machines with no graphics chip. */
         var testSize: Size? = null
         /** Lets tests try the slow motion route on a camera that has no slow motion. */
