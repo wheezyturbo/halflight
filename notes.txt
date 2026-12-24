@@ -1,0 +1,1 @@
+Halflight can now update itself from Settings. Log clips are no longer dark and harsh on the Poco F6.

@@ -48,6 +48,7 @@ import io.github.wheezyturbo.halflight.gl.Meter
 import io.github.wheezyturbo.halflight.record.Clip
 import io.github.wheezyturbo.halflight.record.SoundInput
 import io.github.wheezyturbo.halflight.ui.*
+import io.github.wheezyturbo.halflight.update.Updater
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -83,6 +84,8 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
     private var check: PhoneCheck? = null
     private var checkReport: String? = null
     private var intro: View? = null
+    private var updates: Updater? = null
+    val updater: Updater? get() = updates
 
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val displays by lazy { getSystemService(DisplayManager::class.java) }
@@ -117,6 +120,8 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
             return
         }
         build()
+        updates = Updater(applicationContext, BuildConfig.UPDATES, { control.recording || control.busy || check != null },
+            { ask -> runCatching { startActivity(ask) }.onFailure { Log.w(TAG, "install screen", it) } }, ::onUpdate)
         if (!control.settings.introDone) showIntro()
         findLastClip()
     }
@@ -623,9 +628,48 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
             action("Check this phone") { openCheck() }
             note("Records a few seconds in each mode, then shows what your phone really does. Send the result back to get Halflight tuned for it.")
 
+            updates?.takeIf { it.available }?.let { updateRows(it) }
+
             heading("ABOUT")
-            note("Halflight ${BuildConfig.VERSION_NAME}. Free and open source, under the GNU General Public License, version 3 or later. It has no ads, no accounts and no internet access.", Ink.TEXT)
+            note("Halflight ${BuildConfig.VERSION_NAME}. Free and open source, under the GNU General Public License, version 3 or later. It has no ads and no accounts. " +
+                if (updates?.available == true) "It goes online only to look for updates on GitHub, and sends nothing about you or your clips." else "It never goes online.", Ink.TEXT)
         }
+    }
+
+    // Updates
+
+    private fun LinearLayout.updateRows(u: Updater) {
+        heading("UPDATES")
+        val free = !control.recording && !control.busy && check == null
+        fun press(text: String, primary: Boolean = false, then: () -> Unit) = action(text, primary) { if (free) then() else toast("Finish recording first.") }
+        when (val s = u.state) {
+            is Updater.State.Looking -> note("Looking for a newer version.", Ink.TEXT)
+            is Updater.State.Newest -> { note("You have the newest version.", Ink.TEXT); press("Look again") { u.look() } }
+            is Updater.State.Found -> {
+                note("Halflight ${s.note.name} is out. ${s.note.notes}", Ink.TEXT)
+                press("Download (${megabytes(s.note.size)})", primary = true) { u.fetch(s.note) }
+            }
+            is Updater.State.Fetching -> note("Downloading Halflight ${s.note.name}: ${s.percent}%", Ink.TEXT)
+            is Updater.State.Ready -> {
+                note("Halflight ${s.note.name} is downloaded and checked. Android asks before it installs. Your settings and clips stay.", Ink.TEXT)
+                press("Install", primary = true) { u.install(s.note) }
+            }
+            is Updater.State.Asking -> {
+                note("Android is asking about Halflight ${s.note.name}. If it wants permission first, allow Halflight to install apps, then come back.", Ink.TEXT)
+                press("Ask again") { u.askAgain() }
+            }
+            is Updater.State.Failed -> { note(s.why, Ink.EMBER); val n = s.note; press("Try again") { if (n != null) u.fetch(n) else u.look() } }
+            is Updater.State.Idle -> press("Look for an update") { u.look() }
+        }
+        onOff("Look once a day", "Asks GitHub whether there is a newer version when you open the app.", u.byItself) { v -> u.byItself = v; openSettings() }
+    }
+
+    private fun megabytes(bytes: Long) = if (bytes < 1_000_000) "${(bytes + 999) / 1000} kB" else "%.1f MB".format(Locale.ROOT, bytes / 1e6)
+
+    private fun onUpdate(s: Updater.State) {
+        if (made == null) return
+        if (sheet.current == "settings") openSettings()
+        else if (s is Updater.State.Found) toast("Halflight ${s.note.name} is out. Get it in Settings.", 4000)
     }
 
     // Phone check
@@ -711,6 +755,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
             return
         }
         c.resume(degrees())
+        updates?.lookNowAndThen()
     }
 
     private var plea: View? = null
@@ -761,6 +806,7 @@ class MainActivity : Activity(), Controller.Ui, SurfaceHolder.Callback, SensorEv
     }
 
     override fun onDestroy() {
+        updates?.close()
         made?.let { it.ui = null; it.release() }
         made = null
         super.onDestroy()

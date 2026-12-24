@@ -18,6 +18,7 @@ sleep 10
 adb install -r $APKS/debug/app-debug.apk || exit 1
 adb install -r $APKS/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell mkdir -p $OUT
+[ -d $APKS/next ] && adb push $APKS/next/site $OUT/updates | tail -1
 result=0
 # Only Halflight's own crashes and freezes count. Other apps on the virtual phone have theirs.
 ours() { grep -hE "AndroidRuntime: Process: $P(,|\.test,)|ANR in $P" "$1"; }
@@ -25,7 +26,8 @@ ours() { grep -hE "AndroidRuntime: Process: $P(,|\.test,)|ANR in $P" "$1"; }
 TESTS=${1:-$(grep -v "^//" tools/tests.txt)}
 : > phone-log.txt
 mkdir -p pictures
-for t in ${TESTS//release/}; do
+for t in $TESTS; do
+  case $t in release|update) continue;; esac
   log="test-${t/\#/-}-log.txt"
   echo "== $t"
   # Tilt the virtual phone the way each test expects.
@@ -35,11 +37,35 @@ for t in ${TESTS//release/}; do
     grep -E "^INSTRUMENTATION_STATUS: (test|note)=|^OK|^FAILURES|^Tests run"
   grep -q "^OK (" "$log" || { result=1; adb exec-out screencap -p > "pictures/end-of-${t/\#/-}.png"; }
   adb logcat -d >> phone-log.txt; adb logcat -c
-  adb pull $OUT/. pictures/ | tail -1
+  adb pull $OUT/. pictures/ | tail -1; rm -rf pictures/updates
   adb shell am force-stop $P
 done
 
 ours phone-log.txt && result=1
+
+# The app updates itself to a newer version signed with a new key. Its settings must survive, and
+# after that the old, public key must not be enough.
+if [[ $TESTS == *update* ]]; then
+  adb root; sleep 5; adb wait-for-device
+  version() { adb shell dumpsys package $P | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
+  before=$(version); adb logcat -c
+  timeout 400 adb shell am instrument -w -r -e class "$P.ScreenTest#updatesItself" -e additionalTestOutputDir $OUT $P.test/androidx.test.runner.AndroidJUnitRunner > test-update-log.txt
+  sleep 5; after=$(version)
+  adb pull $OUT/. pictures/ | tail -1; rm -rf pictures/updates
+  {
+    echo "version $before became $after"
+    [ -n "$after" ] && [ "$after" -gt "$before" ] && echo "updated itself: yes" || { echo "updated itself: NO"; touch update-failed; }
+    adb shell cat /data/data/$P/shared_prefs/settings.xml | grep -q introDone && echo "settings kept: yes" || { echo "settings kept: NO"; touch update-failed; }
+    adb install -r $APKS/next/trial.apk 2>&1 | tail -1 | tee trial-answer.txt
+    grep -qi success trial-answer.txt && { echo "old key refused: NO"; touch update-failed; } || echo "old key refused: yes"
+    adb shell am start -W -n $P/.MainActivity | grep Status; sleep 8
+    adb shell pidof $P > /dev/null && echo "opens afterwards: yes" || { echo "opens afterwards: NO"; touch update-failed; }
+  } | tee test-update-result-log.txt
+  adb exec-out screencap -p > pictures/update-4-after.png
+  adb logcat -d > update-log.txt; cat update-log.txt >> phone-log.txt
+  ours update-log.txt && result=1
+  [ -f update-failed ] && result=1
+fi
 case $TESTS in *release*) ;; *) exit $result;; esac
 
 adb emu sensor set acceleration 0:9.81:0

@@ -26,6 +26,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, app and test app
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest
+      - name: A pretend newer version, one signed with a new key and one forged
+        run: |
+          A=app/build/outputs/apk; N=$A/next; mkdir -p $N/site kept; cp $A/release/*.apk kept/
+          ./gradlew --no-daemon assembleRelease -Pnext
+          cp $A/release/app-release.apk $N/trial.apk; cp kept/*.apk $A/release/
+          export NO_UPLOAD=1
+          bash tools/make-key.sh "$PWD/kept/new"; bash tools/make-key.sh "$PWD/kept/other"
+          HALFLIGHT_KEY_PASS=$(cat kept/new/password.txt) bash tools/sign.sh $N/trial.apk $N/good.apk kept/new/halflight.p12
+          bash tools/make-update.sh $N/good.apk $N/site "A pretend version for testing."
+          HALFLIGHT_KEY_PASS=$(cat kept/other/password.txt) "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner" sign --ks kept/other/halflight.p12 --ks-type PKCS12 --ks-pass env:HALFLIGHT_KEY_PASS --out $N/site/forged.apk $N/trial.apk
       - id: phones
         run: |
           echo "list=$(grep -v '^//' tools/tests.txt | jq -Rnc '[inputs | select(length > 0)] | to_entries | map({number: (.key + 1), tests: .value})')" >> "$GITHUB_OUTPUT"

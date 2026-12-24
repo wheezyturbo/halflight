@@ -11,8 +11,11 @@ android {
         applicationId = "io.github.wheezyturbo.halflight"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        // -Pnext makes a pretend newer version, to test updating with.
+        versionCode = 5 + if (project.hasProperty("next")) 1 else 0
+        versionName = "0.5.0" + if (project.hasProperty("next")) "-next" else ""
+        // Where the app looks for updates. Empty turns them off, for shops that bring their own.
+        buildConfigField("String", "UPDATES", "\"${project.findProperty("halflight.updates") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["useTestStorageService"] = "false"
     }

@@ -1,0 +1,43 @@
+# Puts a version on the releases page, where the app looks for updates. Start it by pushing a tag such
+# as v0.5.0 for a version that has passed its tests. It needs the private key from tools/make-key.sh,
+# kept as the secrets HALFLIGHT_KEY and HALFLIGHT_KEY_PASS.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Only versions that passed their tests, and only with the key
+        env: { KEY: "${{ secrets.HALFLIGHT_KEY }}", PASS: "${{ secrets.HALFLIGHT_KEY_PASS }}" }
+        run: |
+          [ -n "$KEY" ] && [ -n "$PASS" ] || { echo "::error::The signing key isn't set up. See tools/make-key.sh."; exit 1; }
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          [ "$ok" -gt 0 ] || { echo "::error::This commit hasn't passed Build and test."; exit 1; }
+          name=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [ "v$name" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME but the app is $name."; exit 1; }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon assembleRelease
+      - name: Sign it
+        env: { KEY: "${{ secrets.HALFLIGHT_KEY }}", HALFLIGHT_KEY_PASS: "${{ secrets.HALFLIGHT_KEY_PASS }}" }
+        run: |
+          umask 077; base64 -d <<< "$KEY" > "$RUNNER_TEMP/key.p12"
+          bash tools/sign.sh app/build/outputs/apk/release/app-release.apk signed.apk "$RUNNER_TEMP/key.p12"
+          rm "$RUNNER_TEMP/key.p12"
+      - name: Put it on the releases page
+        run: |
+          bash tools/make-update.sh signed.apk site "$(cat notes.txt)"
+          gh release create "$GITHUB_REF_NAME" site/* --title "Halflight ${GITHUB_REF_NAME#v}" --notes-file notes.txt --verify-tag

@@ -1,7 +1,7 @@
 # Halflight
 
-A video camera for Android that gives you a film camera's controls. Free, open source, no ads, no
-accounts, and no internet permission.
+A video camera for Android that gives you a film camera's controls. Free, open source, no ads and no
+accounts. It goes online only to look for its own updates here on GitHub, which you can turn off.
 
 It was built for the Poco F6, but it reads what each phone can do and offers only that.
 
@@ -19,6 +19,8 @@ It was built for the Poco F6, but it reads what each phone can do and offers onl
   frame rate and sound locked to the picture.
 - **Sensor direct:** builds the picture from raw sensor frames, past the phone's own processing.
   Still a test.
+- **Updates:** looks for a newer version once a day, checks the download, and lets Android ask
+  before it installs. Never during a take.
 - **Phone check:** records a few seconds in each mode and writes down what the phone really did.
 
 ## First things to try
@@ -42,8 +44,13 @@ frames, lens stabilisation, heat, and how the footage looks.
 `./gradlew assembleRelease` with Android SDK 36 and Java 17. GitHub Actions does the same on every
 push, and films with it on a virtual phone.
 
-`app/trial.jks` signs test builds so that each installs over the last. It is public. Make your own
-key before putting the app in a store.
+`app/trial.jks` signs test builds so that each installs over the last. It is public, so an APK signed
+only with it could come from anyone. Releases are signed with a private key that takes over from it
+(`tools/make-key.sh`, `tools/sign.sh`), and the app takes updates only from that key.
+
+To release: raise the version in `app/build.gradle.kts`, write `notes.txt`, push, wait for the tests
+to pass, then push a tag such as `v0.5.0`. If you publish your own version, change the app's id and
+point `halflight.updates` in `gradle.properties` at your own releases, or leave it empty.
 
 ## Where things are
 

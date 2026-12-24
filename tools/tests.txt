@@ -5,3 +5,4 @@ FilmTest#openGateAndFullSize FilmTest#slowMotionStretchesTime FilmTest#theGaller
 FilmTest#leavingInTheMiddleOfATakeKeepsTheClip FilmTest#startAndStopManyTimes ScreenTest#otherSide ScreenTest#upright
 ScreenTest#sideways FilmTest#theCameraCanFeedTheEncoderItself release
 ScreenTest#phoneCheckRunsToTheEnd
+ScreenTest#updatesThatAreNotOursAreRefused update

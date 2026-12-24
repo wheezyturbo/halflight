@@ -4,6 +4,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Only for updates from the app's own GitHub releases. Android asks before each install. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets Android 12 and older deliver its answer about an update to this app alone. -->
+    <permission android:name="${applicationId}.UPDATES" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.UPDATES" />
+
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />

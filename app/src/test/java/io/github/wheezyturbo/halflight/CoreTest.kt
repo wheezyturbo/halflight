@@ -43,6 +43,20 @@ class CoreTest {
         }
     }
 
+    @Test fun updateNotesAreReadStrictly() {
+        val good = "code=6\nname=0.6.0\nfile=Halflight-0.6.0.apk\nsize=350000\nsha256=${"ab".repeat(32)}\nmin=29\nnotes=Better = nicer.\nlater=thing\n"
+        val n = UpdateNote.parse(good)
+        assertEquals(6L, n.code); assertEquals("Halflight-0.6.0.apk", n.file); assertEquals("Better = nicer.", n.notes)
+        for ((a, b) in listOf("Halflight-0.6.0.apk" to "../evil.apk", "Halflight-0.6.0.apk" to "a/b.apk", "Halflight-0.6.0.apk" to "a..b.apk", "Halflight-0.6.0.apk" to "x.zip",
+            "name=0.6.0" to "name=0.6/../../x", "code=6" to "code=-6", "code=6" to "", "size=350000" to "size=0", "size=350000" to "size=999999999",
+            "ab".repeat(32) to "ab".repeat(31), "min=29" to "min=")) {
+            assertNotEquals(good, good.replace(a, b))
+            assertThrows("$a to $b", IllegalArgumentException::class.java) { UpdateNote.parse(good.replace(a, b)) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { UpdateNote.parse("<html>not found</html>") }
+        assertThrows(IllegalArgumentException::class.java) { UpdateNote.parse(good + "x".repeat(9000)) }
+    }
+
     @Test fun skippingHasToLastBeforeItCounts() {
         val w = SkipWatch(60, 0.03)
         fun stretch(skips: Int): Boolean { var hit = false; for (i in 0 until 60) hit = w.picture(if (i < skips) 1 else 0) || hit; return hit }
