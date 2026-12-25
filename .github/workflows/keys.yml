@@ -59,3 +59,20 @@ jobs:
             base64 -d < keys/$k/for-github.txt > key.p12
             HALFLIGHT_KEY_PASS=$(cat keys/$k/password.txt) bash tools/sign.sh app.apk $k.apk key.p12
           done
+
+  # Proves that the real key is in place and works, without publishing or keeping anything.
+  real:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - env: { KEY: "${{ secrets.HALFLIGHT_KEY }}", PASS: "${{ secrets.HALFLIGHT_KEY_PASS }}" }
+        run: |
+          [ -n "$KEY" ] || { echo "::error::HALFLIGHT_KEY isn't there."; exit 1; }
+          [ -n "$PASS" ] || { echo "::error::HALFLIGHT_KEY_PASS isn't there."; exit 1; }
+          umask 077; tr -d '[:space:]' <<< "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12" || { echo "::error::HALFLIGHT_KEY isn't the whole text."; exit 1; }
+          export HALFLIGHT_KEY_PASS=$(tr -d '[:space:]' <<< "$PASS")
+          curl -fsSLo app.apk "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/build-output/halflight.apk"
+          bash tools/sign.sh app.apk signed.apk "$RUNNER_TEMP/key.p12"
+          rm -f "$RUNNER_TEMP/key.p12" signed.apk
