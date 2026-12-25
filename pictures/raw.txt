@@ -1,0 +1,16 @@
+packed true half true pattern 0: worst 0.006209333647679394
+packed true half true pattern 1: worst 0.005555372234673561
+packed true half true pattern 2: worst 0.006209333647679394
+packed true half true pattern 3: worst 0.006235914353482086
+packed true half false pattern 0: worst 0.006544344464592455
+packed true half false pattern 1: worst 0.0069963228331212934
+packed true half false pattern 2: worst 0.00672090814254922
+packed true half false pattern 3: worst 0.00672090814254922
+packed false half true pattern 0: worst 0.006209333647679394
+packed false half true pattern 1: worst 0.005555372234673561
+packed false half true pattern 2: worst 0.006209333647679394
+packed false half true pattern 3: worst 0.006235914353482086
+packed false half false pattern 0: worst 0.006544344464592455
+packed false half false pattern 1: worst 0.0069963228331212934
+packed false half false pattern 2: worst 0.00672090814254922
+packed false half false pattern 3: worst 0.00672090814254922

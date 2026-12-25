@@ -1,0 +1,21 @@
+crw-rw-rw- 1 root kvm 10, 232 Dec 25 01:54 /dev/kvm
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15982        1288       13298          43        1738       14694
+Swap:           3071           0        3071
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   43G  103G  30% /
+yes: standard output: Broken pipe
+
+accel:
+0
+KVM (version 12) is installed and usable.
+accel
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+Available Android Virtual Devices:
+    Name: phone
+  Device: pixel_6 (Google)
+    Path: /home/runner/.android/avd/phone.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 14.0 ("UpsideDownCake") Tag/ABI: google_apis/x86_64
+  Sdcard: 512 MB

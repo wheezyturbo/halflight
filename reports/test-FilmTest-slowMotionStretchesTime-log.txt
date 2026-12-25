@@ -1,0 +1,25 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=slowMotionStretchesTime
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=clip-slow: avc 1280x720 10.9s 1 Mbps, 77 frames, said [], iso 100 shutter 1798053 tone mode 1 source PLAIN live 15.897048
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=slowMotionStretchesTime
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 10.098
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

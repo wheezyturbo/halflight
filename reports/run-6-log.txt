@@ -1,0 +1,20 @@
+Package com.google.android.gms new state: disabled-user
+Package com.google.android.googlequicksearchbox new state: disabled-user
+Package com.google.android.as new state: disabled-user
+Package com.google.android.partnersetup new state: disabled-user
+Package com.android.vending new state: disabled-user
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+app/build/outputs/apk/next/site/: 4 files pushed, 0 skipped. 2.1 MB/s (771800 bytes in 0.355s)
+== ScreenTest#phoneCheckRunsToTheEnd
+OK
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: test=phoneCheckRunsToTheEnd
+INSTRUMENTATION_STATUS: note=phone-check-full: HALFLIGHT PHONE CHECK
+INSTRUMENTATION_STATUS: test=phoneCheckRunsToTheEnd
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 7 files pulled, 0 skipped. 4.9 MB/s (928292 bytes in 0.180s)

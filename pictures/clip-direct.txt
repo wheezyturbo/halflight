@@ -1,0 +1,1 @@
+avc 1280x720 4.8s 1 Mbps, 107 frames, said [53 of 72 frames were late. Try a lower size or frame rate., 8 of 113 frames were late. Try a lower size or frame rate.], iso 100 shutter 644642 tone mode 1 source PLAIN live 13.353265

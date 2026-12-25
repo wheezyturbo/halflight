@@ -1,0 +1,108 @@
+HALFLIGHT PHONE CHECK
+App 0.5.0
+Phone Google sdk_gphone64_x86_64 (emu64xa), chip ranchu
+Android 14 (API 34), build sdk_gphone64_x86_64-userdebug 14 UE1A.230829.050 12077443 dev-keys
+
+CAMERA 0: back, 36 mm equivalent, f/2.80
+  level level 3, capabilities 0 1 2 3 4 5 6 7 18 19 20
+  ISO 100 to 1600 (analog to 1600), shutter 1000 to 300000000 ns
+  frame rates 15-15 5-30 15-30 30-30
+  sizes 1856x1392@30 1280x720@30
+  raw 16bit 1856x1392@30 stall 33ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 128, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady no, electronic steady modes [0, 1, 2]
+  noise modes [0, 1, 2, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 20.0 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 10.0, colour data yes, clock realtime, turned 90
+  sensor levels black 64/64/64/64 white 4000, pattern 0, processing gain up to 100, colour keys colour1 3.13,-1.62,-0.49,-0.98,1.92,0.03,0.07,-0.23,1.40 colour2 none forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.01,0.10,0.71 forward2 none calibration1 1.00,0.00,0.00,0.00,1.00,0.00,0.00,0.00,1.00
+
+CAMERA 1: front, 27 mm equivalent, f/1.73
+  level full, capabilities 0 1 2 3 4 5 6 7 11 16 17 18 19 20
+  ISO 100 to 1000 (analog to 444), shutter 13611 to 10319000832 ns
+  frame rates 15-15 7-30 15-30 30-30
+  sizes 1920x1440@30 1920x1080@30 1600x1200@30 1920x960@30 1440x1080@30 1280x960@30 1280x720@30
+  raw 16bit 1920x1440@30 stall 17ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 64, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady no, electronic steady modes [0]
+  noise modes [0, 1, 2, 3, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 10.204082 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 12.931958, colour data yes, clock realtime, turned 270
+  sensor levels black 64/64/64/64 white 1023, pattern 0, processing gain up to 100, colour keys colour1 1.73,-0.82,-0.27,-0.97,1.88,0.04,0.04,-0.15,0.77 colour2 2.81,-1.95,-0.49,-1.07,2.18,-0.01,0.05,-0.14,1.24 forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 forward2 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 calibration1 0.45,0.00,0.00,0.00,1.00,0.00,0.00,0.00,0.66
+
+CAMERA 4 (hidden): front, 43 mm equivalent, f/2.40
+  level full, capabilities 0 1 2 3 4 5 6 7 16 17 18
+  ISO 100 to 1000 (analog to 640), shutter 9377 to 13388615424 ns
+  frame rates 15-15 15-30 7-30 30-30
+  sizes 2048x1536@30 1920x1440@30 1920x1080@30 1600x1200@30 1920x960@30 1440x1080@30 1280x960@30 1280x720@30
+  raw 16bit 2048x1536@30 stall 17ms 16bit 1920x1440@30 stall 17ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 64, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady yes, electronic steady modes [0]
+  noise modes [0, 1, 2, 3, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 10.10101 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 8.0, colour data yes, clock realtime, turned 270
+  sensor levels black 64/64/64/64 white 1023, pattern 0, processing gain up to 100, colour keys colour1 1.73,-0.82,-0.27,-0.97,1.88,0.04,0.04,-0.15,0.77 colour2 2.81,-1.95,-0.49,-1.07,2.18,-0.01,0.05,-0.14,1.24 forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 forward2 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 calibration1 0.53,0.00,0.00,0.00,1.00,0.00,0.00,0.00,0.61
+
+VIDEO ENCODERS
+  c2.android.av1.encoder: av01, software, up to 20 Mbps, 10-bit yes, VBR/CBR/CQ, 
+  c2.android.avc.encoder: avc, software, up to 12 Mbps, 10-bit no, VBR, 1920x1080@30
+  OMX.google.h264.encoder: avc, software, up to 12 Mbps, 10-bit no, VBR, 1920x1080@30
+  c2.android.hevc.encoder: hevc, software, up to 10 Mbps, 10-bit no, VBR/CBR/CQ, 
+
+TEST RECORDINGS
+  Main 4K 24 log 10-bit: Phone picture, 1440x1080, asked 24 got 1.35 fps, late frames 0, avc 1440x1080 1.2s 5 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 702 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [11:10 41:29], camera skipped 41, slowest draw 1168 ms, usual draw 621 ms, arrives after -7 ms, noise mode 1, same picture twice 0 of 5, asked ISO 100, light 0.2135, levels 16/39/55, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 30 log 10-bit: Phone picture, 1440x1080, asked 30 got 4.89 fps, late frames 0, avc 1440x1080 0.7s 8 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 636 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [6:5 27:20], camera skipped 46, slowest draw 673 ms, usual draw 430 ms, arrives after 104 ms, noise mode 1, same picture twice 0 of 7, asked ISO 100, light 0.1614, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 30 log, light noise cleaning: Phone picture, 1440x1080, asked 30 got 4.44 fps, late frames 0, avc 1440x1080 0.7s 8 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 627 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [31:30], camera skipped 49, slowest draw 294 ms, usual draw 294 ms, arrives after 91 ms, noise mode 0, same picture twice 1 of 11, asked ISO 100, light 0.1626, levels 16/41/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 30 log, no noise cleaning: Phone picture, 1440x1080, asked 30 got 0.52 fps, late frames 0, avc 1440x1080 1.8s 5 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 633 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [13:12 71:57], camera skipped 51, slowest draw 1870 ms, usual draw 985 ms, arrives after 49 ms, noise mode 0, same picture twice 1 of 6, asked ISO 100, light 0.1627, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 1080p 30 log: Phone picture, 1440x1080, asked 30 got 3.93 fps, late frames 0, avc 1440x1080 1.0s 7 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 624 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [9:8 43:33], camera skipped 51, slowest draw 1068 ms, usual draw 580 ms, arrives after 40 ms, noise mode 1, same picture twice 0 of 7, asked ISO 100, light 0.1628, levels 16/40/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 60 log 10-bit: Phone picture, 1440x1080, asked 30 got 0.51 fps, late frames 0, avc 1440x1080 1.8s 5 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 626 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [3:2 21:17 80:58], camera skipped 57, slowest draw 1800 ms, usual draw 826 ms, arrives after 136 ms, noise mode 1, same picture twice 0 of 7, asked ISO 100, light 0.1553, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 1080p 60 log: Phone picture, 1440x1080, asked 30 got 0.87 fps, late frames 0, avc 1440x1080 1.2s 8 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 631 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [2:1 12:9 47:34], camera skipped 49, slowest draw 870 ms, usual draw 415 ms, arrives after 74 ms, noise mode 1, same picture twice 0 of 8, asked ISO 100, light 0.1595, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 24 top bitrate: Phone picture, 1440x1080, asked 24 got 0.46 fps, late frames 0, avc 1440x1080 2.1s 6 Mbps + sound, encoder c2.android.avc.encoder; ISO 100, shutter 628 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [7:6 25:17 77:51], camera skipped 33, slowest draw 2005 ms, usual draw 916 ms, arrives after -2 ms, noise mode 1, same picture twice 1 of 7, asked ISO 100, light 0.1577, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main open gate 24: Phone picture, 1440x1080, asked 24 got 0.57 fps, late frames 0, avc 1440x1080 1.7s 7 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 628 us, frame 41666 us, tone curve mode 1; H.265 10-bit didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [11:10 54:42], camera skipped 44, slowest draw 1404 ms, usual draw 842 ms, arrives after -20 ms, noise mode 1, same picture twice 0 of 4, asked ISO 100, light 0.1643, levels 16/41/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 24 white balance set by hand: Phone picture, 1440x1080, asked 24 got 1.22 fps, late frames 0, avc 1440x1080 1.5s 9 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 629 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [8:7 43:34], camera skipped 43, slowest draw 1423 ms, usual draw 747 ms, arrives after 77 ms, noise mode 1, same picture twice 0 of 7, asked ISO 100, light 0.1658, levels 16/41/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 24 electronic steady: Phone picture, 1440x1080, asked 24 got 0.48 fps, late frames 0, avc 1440x1080 2.0s 6 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 625 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [15:14 65:49], camera skipped 38, slowest draw 1916 ms, usual draw 1023 ms, arrives after 128 ms, noise mode 1, same picture twice 0 of 6, asked ISO 100, light 0.1551, levels 14/35/50, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 24 10-bit camera: 10-bit HLG, 1440x1080, asked 24 got 1.11 fps, late frames 0, avc 1440x1080 1.8s 6 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 708 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [7:6 22:14 65:42], camera skipped 25, slowest draw 1786 ms, usual draw 846 ms, arrives after 384 ms, noise mode 1, same picture twice 0 of 5, asked ISO 100, light 0.1529, levels 19/37/46, detail 0.3, sensor 100 asked 100, processing 100, drawing 1.00
+  Main 4K 30 10-bit camera: 10-bit HLG, 1440x1080, asked 30 got 0.28 fps, late frames 0, avc 1440x1080 3.8s 3 Mbps + sound, encoder c2.android.avc.encoder; ISO 100, shutter 851 us, frame 33333 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [7:6 31:23 139:107], camera skipped 25, slowest draw 3126 ms, usual draw 1351 ms, arrives after 294 ms, noise mode 1, same picture twice 0 of 4, asked ISO 100, light 0.1496, levels 19/36/46, detail 0.5, sensor 100 asked 100, processing 100, drawing 1.00
+  Front camera 1080p 24 log: Log in camera, 1920x1080, asked 24 got 1.04 fps, late frames 0, avc 1920x1080 1.3s 1 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 551 us, frame 41666 us, tone curve mode 0; This lens ignores the log curve, so Halflight makes the log picture itself.
+    frames 0, run-up 0, late at [11:10 46:34], camera skipped 48, slowest draw 1485 ms, usual draw 885 ms, arrives after 175 ms, noise mode 1, same picture twice 0 of 6, asked ISO 100, light 0.2013, levels 11/35/56, detail 0.5, sensor 100 asked 100, processing 100, drawing 1.00
+  Front camera 1080p 24 log: Phone picture, 1440x1080, asked 24 got 2.93 fps, late frames 0, avc 1440x1080 1.4s 9 Mbps, encoder c2.android.avc.encoder; ISO 100, shutter 1073 us, frame 41666 us, tone curve mode 1; H.265 didn't start, so this clip is H.264.
+    frames 0, run-up 0, late at [6:5 41:34], camera skipped 43, slowest draw 1270 ms, usual draw 673 ms, arrives after 52 ms, noise mode 1, same picture twice 0 of 7, asked ISO 100, light 0.6443, levels 31/64/70, detail 0.4, sensor 100 asked 100, processing 100, drawing 1.00
+  4K 30 will use: full noise cleaning, since less didn't help
+
+BY HAND
+  focus by itself: at 20.00, detail 0.31
+  white by itself: 5000K gains 1.00/1.00/1.00/1.00 matrix 1.00/0.00/0.00/0.00/1.00/0.00/0.00/0.00/1.00
+  focus asked 0.00: at 0.00, detail 0.31
+  focus asked 0.50: at 0.00, detail 0.31
+  focus asked 1.00: at 1.00, detail 0.31
+  focus asked 2.00: at 2.00, detail 0.31
+  focus asked 4.00: at 4.00, detail 0.31
+  focus asked 7.00: at 7.00, detail 0.31
+  focus asked 10.00: at 10.00, detail 0.31
+  brightness at ISO 200: same picture twice 1 of 10, asked ISO 200, light 1.0857, levels 68/70/70, detail 0.0, sensor 200 asked 200, processing 100, drawing 1.00
+  brightness at ISO 400: same picture twice 1 of 10, asked ISO 400, light 1.1178, levels 70/70/70, detail 0.0, sensor 400 asked 400, processing 100, drawing 1.00
+  brightness at ISO 800: same picture twice 0 of 7, asked ISO 800, light 1.1089, levels 70/70/70, detail 0.0, sensor 800 asked 800, processing 100, drawing 1.00
+  brightness at ISO 1600: same picture twice 2 of 8, asked ISO 1600, light 1.1166, levels 70/70/70, detail 0.0, sensor 1600 asked 1600, processing 100, drawing 1.00
+  brightness at ISO 3200: same picture twice 1 of 7, asked ISO 3200, light 2.2487, levels 82/82/82, detail 0.0, sensor 1600 asked 1600, processing 100, drawing 2.00
+  white asked 3200K: gains 1.00/1.67/1.67/3.15 matrix 1.00/-0.00/-0.00/-0.00/1.00/0.00/-0.00/-0.00/1.00
+  white asked 5600K: gains 1.26/1.14/1.14/1.00 matrix 1.00/-0.00/-0.00/-0.00/1.00/0.00/-0.00/-0.00/1.00
+  white asked 8000K: gains 2.24/1.60/1.60/1.00 matrix 1.00/-0.00/-0.00/-0.00/1.00/0.00/-0.00/-0.00/1.00
+heat level at the end 0

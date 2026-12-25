@@ -1,0 +1,1 @@
+avc 1440x1080 1.2s 10 Mbps + sound, 28 frames, dropped report [This lens ignores the log curve, so Halflight makes the log picture itself.], live 3.8767004

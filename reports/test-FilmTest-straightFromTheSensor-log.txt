@@ -1,0 +1,25 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=straightFromTheSensor
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=sensor-direct: lens 1 source RAW 480x272, said [], light 0.15938285356998702, clipped 0.0, iso 100 shutter 341188 live 22.934778 gains [1.0, 1.0, 1.0, 1.0] matrix [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=straightFromTheSensor
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 22.679
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

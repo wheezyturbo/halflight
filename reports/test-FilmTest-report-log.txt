@@ -1,0 +1,32 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=report
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=phone-check: HALFLIGHT PHONE CHECK
+App test
+Phone Google sdk_gphone64_x86_64 (emu64xa), chip ranchu
+Android 14 (API 34), build sdk_gphone64_x86_64-userdebug 14 UE1A.230829.050 12077443 dev-keys
+
+CAMERA 0: back, 36 mm equivalent, f/2.80
+  level level 3, capabilities 0 1 2 3 4 5 6 7 18 19 20
+  ISO 100 to 1600 (ana
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=report
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.218
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

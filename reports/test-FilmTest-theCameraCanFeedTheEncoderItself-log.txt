@@ -1,0 +1,27 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=theCameraCanFeedTheEncoderItself
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=clip-direct: avc 1280x720 4.9s 0 Mbps, 36 frames, said [53 of 72 frames were late. Try a lower size or frame rate.], iso 100 shutter 1883070 tone mode 1 source PLAIN live 7.33834
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: note=clip-direct: avc 1280x720 4.8s 1 Mbps, 107 frames, said [53 of 72 frames were late. Try a lower size or frame rate., 8 of 113 frames were late. Try a lower size or frame rate.], iso 100 shutter 644642 tone mode 1 source PLAIN live 13.353265
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=theCameraCanFeedTheEncoderItself
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 14.891
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

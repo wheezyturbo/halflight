@@ -1,0 +1,1 @@
+iso 100 shutter 20000000 light 1.0378404669320211 kelvin 5000

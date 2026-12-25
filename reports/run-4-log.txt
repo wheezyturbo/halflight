@@ -1,0 +1,40 @@
+Package com.google.android.gms new state: disabled-user
+Package com.google.android.googlequicksearchbox new state: disabled-user
+Package com.google.android.as new state: disabled-user
+Package com.google.android.partnersetup new state: disabled-user
+Package com.android.vending new state: disabled-user
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+app/build/outputs/apk/next/site/: 4 files pushed, 0 skipped. 0.9 MB/s (771800 bytes in 0.777s)
+== FilmTest#leavingInTheMiddleOfATakeKeepsTheClip
+OK
+INSTRUMENTATION_STATUS: test=leavingInTheMiddleOfATakeKeepsTheClip
+INSTRUMENTATION_STATUS: test=leavingInTheMiddleOfATakeKeepsTheClip
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 4 files pulled, 0 skipped. 15.4 MB/s (771800 bytes in 0.048s)
+== FilmTest#startAndStopManyTimes
+OK
+INSTRUMENTATION_STATUS: test=startAndStopManyTimes
+INSTRUMENTATION_STATUS: test=startAndStopManyTimes
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 4 files pulled, 0 skipped. 8.1 MB/s (771800 bytes in 0.091s)
+== ScreenTest#otherSide
+OK
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: test=otherSide
+INSTRUMENTATION_STATUS: test=otherSide
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 7 files pulled, 0 skipped. 4.0 MB/s (1011091 bytes in 0.243s)
+== ScreenTest#upright
+OK
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: test=upright
+INSTRUMENTATION_STATUS: test=upright
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 9 files pulled, 0 skipped. 12.9 MB/s (1168446 bytes in 0.086s)

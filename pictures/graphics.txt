@@ -1,0 +1,1 @@
+Android Emulator OpenGL ES Translator (Google SwiftShader), 10-bit recording surface false, YUV target false

@@ -1,0 +1,1 @@
+avc 1280x720 1.7s 9 Mbps + sound, 41 frames, said [H.265 didn't start, so this clip is H.264.], iso 100 shutter 631055 tone mode 1 source PLAIN live 23.895493

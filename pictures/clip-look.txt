@@ -1,0 +1,1 @@
+avc 1280x720 2.2s 8 Mbps + sound, 52 frames, said [This lens ignores the log curve, so Halflight makes the log picture itself., 1 of 52 frames were late. Try a lower size or frame rate.], iso 100 shutter 638538 tone mode 1 source PLAIN live 23.771189

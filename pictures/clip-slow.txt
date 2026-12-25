@@ -1,0 +1,1 @@
+avc 1280x720 10.9s 1 Mbps, 77 frames, said [], iso 100 shutter 1798053 tone mode 1 source PLAIN live 15.897048

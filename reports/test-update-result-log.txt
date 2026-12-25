@@ -1,0 +1,7 @@
+version 5 became 6
+updated itself: yes
+settings kept: yes
+
+old key refused: yes
+Status: ok
+opens afterwards: yes

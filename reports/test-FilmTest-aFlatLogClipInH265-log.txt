@@ -1,0 +1,27 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=aFlatLogClipInH265
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=clip-log: avc 1280x720 1.7s 9 Mbps + sound, 41 frames, said [H.265 didn't start, so this clip is H.264.], iso 100 shutter 631055 tone mode 1 source PLAIN live 23.895493
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: note=log-range: 20 to 142, light 0.16033386871350647, clipped 0.0
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aFlatLogClipInH265
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 15.103
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

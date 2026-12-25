@@ -1,0 +1,39 @@
+Package com.google.android.gms new state: disabled-user
+Package com.google.android.googlequicksearchbox new state: disabled-user
+Package com.google.android.as new state: disabled-user
+Package com.google.android.partnersetup new state: disabled-user
+Package com.android.vending new state: disabled-user
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+app/build/outputs/apk/next/site/: 4 files pushed, 0 skipped. 3.4 MB/s (771800 bytes in 0.216s)
+== FilmTest#aReadyToPostClip
+OK
+INSTRUMENTATION_STATUS: test=aReadyToPostClip
+INSTRUMENTATION_STATUS: note=clip-look: avc 1280x720 2.2s 8 Mbps + sound, 52 frames, said [This lens ignores the log curve, so Halflight makes the log picture itself., 1 of 52 frames were late. Try a lower size or frame rate.], iso 100 shutter 638538 tone mode 1 source PLAIN live 23.771189
+INSTRUMENTATION_STATUS: test=aReadyToPostClip
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 7 files pulled, 0 skipped. 43.9 MB/s (2948394 bytes in 0.064s)
+== FilmTest#aFlatLogClipInH265
+OK
+INSTRUMENTATION_STATUS: test=aFlatLogClipInH265
+INSTRUMENTATION_STATUS: note=clip-log: avc 1280x720 1.7s 9 Mbps + sound, 41 frames, said [H.265 didn't start, so this clip is H.264.], iso 100 shutter 631055 tone mode 1 source PLAIN live 23.895493
+INSTRUMENTATION_STATUS: note=log-range: 20 to 142, light 0.16033386871350647, clipped 0.0
+INSTRUMENTATION_STATUS: test=aFlatLogClipInH265
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 11 files pulled, 0 skipped. 97.0 MB/s (4842981 bytes in 0.048s)
+== FilmTest#autoExposureHoldsTheShutter
+OK
+INSTRUMENTATION_STATUS: test=autoExposureHoldsTheShutter
+INSTRUMENTATION_STATUS: note=exposure: iso 100 shutter 20000000 light 1.0378404669320211 kelvin 5000
+INSTRUMENTATION_STATUS: test=autoExposureHoldsTheShutter
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 12 files pulled, 0 skipped. 49.0 MB/s (4843042 bytes in 0.094s)
+== FilmTest#settingsByHandReachTheCamera
+OK
+INSTRUMENTATION_STATUS: test=settingsByHandReachTheCamera
+INSTRUMENTATION_STATUS: note=by-hand: 3200K [1.0, 1.6665262, 1.6665262, 3.1501524] 8000K [2.244636, 1.595894, 1.595894, 1.0]
+INSTRUMENTATION_STATUS: test=settingsByHandReachTheCamera
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 13 files pulled, 0 skipped. 10.0 MB/s (4843128 bytes in 0.460s)

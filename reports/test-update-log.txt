@@ -1,0 +1,10 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.ScreenTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.ScreenTest:
+INSTRUMENTATION_STATUS: test=updatesItself
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0

@@ -1,0 +1,1 @@
+lens 1 source RAW 480x272, said [], light 0.15938285356998702, clipped 0.0, iso 100 shutter 341188 live 22.934778 gains [1.0, 1.0, 1.0, 1.0] matrix [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]

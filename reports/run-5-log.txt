@@ -1,0 +1,40 @@
+Package com.google.android.gms new state: disabled-user
+Package com.google.android.googlequicksearchbox new state: disabled-user
+Package com.google.android.as new state: disabled-user
+Package com.google.android.partnersetup new state: disabled-user
+Package com.android.vending new state: disabled-user
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+app/build/outputs/apk/next/site/: 4 files pushed, 0 skipped. 3.2 MB/s (771800 bytes in 0.233s)
+== ScreenTest#sideways
+OK
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: test=sideways
+INSTRUMENTATION_STATUS: test=sideways
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 19 files pulled, 0 skipped. 18.7 MB/s (2101182 bytes in 0.107s)
+== FilmTest#theCameraCanFeedTheEncoderItself
+OK
+INSTRUMENTATION_STATUS: test=theCameraCanFeedTheEncoderItself
+INSTRUMENTATION_STATUS: note=clip-direct: avc 1280x720 4.9s 0 Mbps, 36 frames, said [53 of 72 frames were late. Try a lower size or frame rate.], iso 100 shutter 1883070 tone mode 1 source PLAIN live 7.33834
+INSTRUMENTATION_STATUS: note=clip-direct: avc 1280x720 4.8s 1 Mbps, 107 frames, said [53 of 72 frames were late. Try a lower size or frame rate., 8 of 113 frames were late. Try a lower size or frame rate.], iso 100 shutter 644642 tone mode 1 source PLAIN live 13.353265
+INSTRUMENTATION_STATUS: test=theCameraCanFeedTheEncoderItself
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 22 files pulled, 0 skipped. 34.4 MB/s (2587700 bytes in 0.072s)
+OK
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.wheezyturbo.halflight/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.wheezyturbo.halflight/.MainActivity
+TotalTime: 2303
+WaitTime: 2310
+Complete
+total 1132
+-rwxrwx--- 1 u0_a178 media_rw 422516 2026-12-25 01:57 HL_20261225_015724_24p.mp4
+-rwxrwx--- 1 u0_a178 media_rw 715792 2026-12-25 01:58 HL_20261225_015822_24p.mp4

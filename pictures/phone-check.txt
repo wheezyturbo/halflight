@@ -1,0 +1,55 @@
+HALFLIGHT PHONE CHECK
+App test
+Phone Google sdk_gphone64_x86_64 (emu64xa), chip ranchu
+Android 14 (API 34), build sdk_gphone64_x86_64-userdebug 14 UE1A.230829.050 12077443 dev-keys
+
+CAMERA 0: back, 36 mm equivalent, f/2.80
+  level level 3, capabilities 0 1 2 3 4 5 6 7 18 19 20
+  ISO 100 to 1600 (analog to 1600), shutter 1000 to 300000000 ns
+  frame rates 15-15 5-30 15-30 30-30
+  sizes 1856x1392@30 1280x720@30
+  raw 16bit 1856x1392@30 stall 33ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 128, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady no, electronic steady modes [0, 1, 2]
+  noise modes [0, 1, 2, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 20.0 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 10.0, colour data yes, clock realtime, turned 90
+  sensor levels black 64/64/64/64 white 4000, pattern 0, processing gain up to 100, colour keys colour1 3.13,-1.62,-0.49,-0.98,1.92,0.03,0.07,-0.23,1.40 colour2 none forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.01,0.10,0.71 forward2 none calibration1 1.00,0.00,0.00,0.00,1.00,0.00,0.00,0.00,1.00
+
+CAMERA 1: front, 27 mm equivalent, f/1.73
+  level full, capabilities 0 1 2 3 4 5 6 7 11 16 17 18 19 20
+  ISO 100 to 1000 (analog to 444), shutter 13611 to 10319000832 ns
+  frame rates 15-15 7-30 15-30 30-30
+  sizes 1920x1440@30 1920x1080@30 1600x1200@30 1920x960@30 1440x1080@30 1280x960@30 1280x720@30
+  raw 16bit 1920x1440@30 stall 17ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 64, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady no, electronic steady modes [0]
+  noise modes [0, 1, 2, 3, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 10.204082 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 12.931958, colour data yes, clock realtime, turned 270
+  sensor levels black 64/64/64/64 white 1023, pattern 0, processing gain up to 100, colour keys colour1 1.73,-0.82,-0.27,-0.97,1.88,0.04,0.04,-0.15,0.77 colour2 2.81,-1.95,-0.49,-1.07,2.18,-0.01,0.05,-0.14,1.24 forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 forward2 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 calibration1 0.45,0.00,0.00,0.00,1.00,0.00,0.00,0.00,0.66
+
+CAMERA 4 (hidden): front, 43 mm equivalent, f/2.40
+  level full, capabilities 0 1 2 3 4 5 6 7 16 17 18
+  ISO 100 to 1000 (analog to 640), shutter 9377 to 13388615424 ns
+  frame rates 15-15 15-30 7-30 30-30
+  sizes 2048x1536@30 1920x1440@30 1920x1080@30 1600x1200@30 1920x960@30 1440x1080@30 1280x960@30 1280x720@30
+  raw 16bit 2048x1536@30 stall 17ms 16bit 1920x1440@30 stall 17ms
+  slow motion none
+  tone curve modes [0, 1, 2] points 64, log in camera yes
+  10-bit camera yes standard, HLG10
+  lens steady yes, electronic steady modes [0]
+  noise modes [0, 1, 2, 3, 4], sharpening modes [0, 1, 2, 3]
+  focus modes [0, 1, 2, 3, 4], closest 10.10101 diopters, calibrated yes, tap areas 1
+  zoom 1.0 to 8.0, colour data yes, clock realtime, turned 270
+  sensor levels black 64/64/64/64 white 1023, pattern 0, processing gain up to 100, colour keys colour1 1.73,-0.82,-0.27,-0.97,1.88,0.04,0.04,-0.15,0.77 colour2 2.81,-1.95,-0.49,-1.07,2.18,-0.01,0.05,-0.14,1.24 forward1 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 forward2 0.44,0.38,0.14,0.22,0.72,0.06,0.02,0.09,0.71 calibration1 0.53,0.00,0.00,0.00,1.00,0.00,0.00,0.00,0.61
+
+VIDEO ENCODERS
+  c2.android.av1.encoder: av01, software, up to 20 Mbps, 10-bit yes, VBR/CBR/CQ, 
+  c2.android.avc.encoder: avc, software, up to 12 Mbps, 10-bit no, VBR, 1920x1080@30
+  OMX.google.h264.encoder: avc, software, up to 12 Mbps, 10-bit no, VBR, 1920x1080@30
+  c2.android.hevc.encoder: hevc, software, up to 10 Mbps, 10-bit no, VBR/CBR/CQ, 

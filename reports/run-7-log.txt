@@ -1,0 +1,34 @@
+Package com.google.android.gms new state: disabled-user
+Package com.google.android.googlequicksearchbox new state: disabled-user
+Package com.google.android.as new state: disabled-user
+Package com.google.android.partnersetup new state: disabled-user
+Package com.android.vending new state: disabled-user
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+app/build/outputs/apk/next/site/: 4 files pushed, 0 skipped. 1.7 MB/s (771800 bytes in 0.443s)
+== ScreenTest#updatesThatAreNotOursAreRefused
+OK
+INSTRUMENTATION_STATUS: test=updatesThatAreNotOursAreRefused
+INSTRUMENTATION_STATUS: note=refused-a-changed-byte: The download is not the file it should be, so Halflight threw it away.
+INSTRUMENTATION_STATUS: note=refused-a-longer-file: The download is not the file it should be, so Halflight threw it away.
+INSTRUMENTATION_STATUS: note=refused-half-a-file: The download didn't finish. Check your connection and try again.
+INSTRUMENTATION_STATUS: note=refused-another-key: The download isn't signed by Halflight, so Halflight threw it away.
+INSTRUMENTATION_STATUS: note=refused-a-wrong-number: The download isn't the Halflight it says it is, so Halflight threw it away.
+INSTRUMENTATION_STATUS: note=refused-the-same-version: The download isn't the Halflight it says it is, so Halflight threw it away.
+INSTRUMENTATION_STATUS: note=refused-not-an-app: The download isn't a working app, so Halflight threw it away.
+INSTRUMENTATION_STATUS: test=updatesThatAreNotOursAreRefused
+OK (1 test)
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 11 files pulled, 0 skipped. 2.0 MB/s (772282 bytes in 0.376s)
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+/sdcard/Android/media/io.github.wheezyturbo.halflight/tests/./: 15 files pulled, 0 skipped. 5.7 MB/s (1108138 bytes in 0.184s)
+version 5 became 6
+updated itself: yes
+settings kept: yes
+
+old key refused: yes
+Status: ok
+opens afterwards: yes

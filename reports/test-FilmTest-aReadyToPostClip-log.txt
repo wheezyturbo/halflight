@@ -1,0 +1,25 @@
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+io.github.wheezyturbo.halflight.FilmTest:
+INSTRUMENTATION_STATUS: test=aReadyToPostClip
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: note=clip-look: avc 1280x720 2.2s 8 Mbps + sound, 52 frames, said [This lens ignores the log curve, so Halflight makes the log picture itself., 1 of 52 frames were late. Try a lower size or frame rate.], iso 100 shutter 638538 tone mode 1 source PLAIN live 23.771189
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=io.github.wheezyturbo.halflight.FilmTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aReadyToPostClip
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 11.719
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
